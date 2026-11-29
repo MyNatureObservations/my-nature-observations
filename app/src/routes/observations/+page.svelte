@@ -35,6 +35,7 @@
  {:else if available}
   <p class="intro">{m.bird_overview_intro({}, {locale:language.current})}</p>
   <div class="observation-actions">
+  <a class="create" href="/observations/explore">{m.explore_title({}, {locale:language.current})}</a>
   <a class="create" href="/observations/new">＋ {m.bird_create({}, {locale:language.current})}</a>
   {#if ebirdPreviewAvailable}<a class="create" href="/observations/ebird-preview">{m.ebird_title({}, {locale:language.current})}</a>{/if}
   </div>

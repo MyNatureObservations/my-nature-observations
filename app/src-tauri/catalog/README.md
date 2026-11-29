@@ -60,3 +60,49 @@ taxon identity, merged concept or subspecies registration. The parent is never
 labelled “Gråkråka (kråka)”. Exact species names retain priority over referral ties.
 Existing observations retain their Avibase IDs and recorded taxonomy versions.
 This targeted supplement is not general BirdLife integration or a catalog updater.
+
+## Explorer species crosswalk
+
+The explorer uses the same approved source CSV and its linked eBird/Clements
+v2026 fields. AviList Core Team, *AviList: The Global Avian Checklist, v2026*,
+[release and attribution](https://www.avilist.org/checklist/v2026/), CC BY 4.0.
+Generate the derived file from that CSV with
+`python3 app/scripts/birds/convert-explorer-crosswalk.py SOURCE.csv app/src/lib/bird-explorer-crosswalk.json`.
+
+The conversion retains species with a scientific name and nonempty Cornell
+species code that are each unique across the full export, including
+non-species ranks. The explorer uses this evidence to mark whether a grouped
+name has a supported species scope and to apply the two explicitly reviewed
+genus changes. Its headline counts normalized scientific-name groups
+regardless of display name or whether the group has confirmed species scope.
+There is no inference from referrals.
+Rows with a proposal number or decision summary are excluded by default.
+Two reviewed entries are exceptions, with their current and previous genus
+names tied to the same Avibase ID. The converter verifies
+each retained Avibase ID, scientific name and Swedish label against the
+bundled catalog and uses its display labels. This retained 9,402 of 11,172 catalog species.
+
+
+The [Cornell October 2026 corrections](https://www.birds.cornell.edu/clementschecklist/updates-and-corrections-october-2026-page-2/)
+show the same species membership before and after these genus transfers:
+
+- Eurasian Wren, *Troglodytes troglodytes* to *Nannus troglodytes*,
+  AviList proposal 2026-093 and Avibase concept `avibase-AF700208`.
+- Reed Bunting, *Emberiza schoeniclus* to *Schoeniclus schoeniclus*,
+  Avibase concept `avibase-C0B97874`. AviList decision 2025-0575 concerns
+  *minor*, which Cornell lists under Pallas's Bunting in both treatments.
+
+Other reviewed decision rows remain excluded from the scope evidence where a split, lump,
+subspecies treatment, or unresolved complex can make a matching name
+insufficient evidence of equivalent species scope. Neither same-name
+matching nor a checklist's location establishes the historical
+classification on its own.
+
+Two source names require separate handling. Cornell describes
+[*Columba livia* (Feral Pigeon)](https://support.ebird.org/en/support/solutions/articles/48000837816-the-ebird-taxonomy)
+as its own reporting option within Rock Pigeon. The explorer does not
+currently normalize forms to a parent species. *Corvus cornix* is absent
+at species rank from the approved cross-reference. AviList treats cornix
+within *Corvus corone* and the display referral is not an identity mapping.
+Both names remain accessible through their source visits and contribute
+their own scientific names to the name total.
