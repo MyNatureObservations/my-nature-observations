@@ -63,7 +63,7 @@
   >
 </svelte:head>
 
-<main class="journal">
+<main class="journal focus-surface">
   <div class="journal-content">
     <header class="journal-header">
       <a href="/" class="back-link">← My Nature Observations</a>
@@ -195,8 +195,8 @@
   }
 
   .entry-item:focus-visible {
-    outline: 2px solid #788e7b;
-    outline-offset: 4px;
+    outline: 2px solid var(--mno-focus-color, #788e7b);
+    outline-offset: -2px;
     border-radius: 4px;
   }
 

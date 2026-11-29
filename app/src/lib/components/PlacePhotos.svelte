@@ -37,7 +37,7 @@
   });
 </script>
 
-<details class="place-photos" ontoggle={(event) => { open = event.currentTarget.open; if (!open) expanded = false; }}>
+<details class="place-photos focus-surface" ontoggle={(event) => { open = event.currentTarget.open; if (!open) expanded = false; }}>
   <summary>{m.place_photos_heading({}, { locale })}</summary>
   {#if open}
     {#if loading}<p role="status">{m.place_photos_loading({}, { locale })}</p>
@@ -84,5 +84,5 @@
   a { display: block; padding: 4px 0; }
   a span { display: block; color: #686d63; }
   summary, a { border-radius: 4px; }
-  .place-photos :global(:is(a, button, summary):focus-visible) { outline: 2px solid #788e7b; outline-offset: -2px; }
+  .place-photos :global(:is(a, button, summary):focus-visible) { outline: 2px solid var(--mno-focus-color, #788e7b); outline-offset: -2px; }
 </style>

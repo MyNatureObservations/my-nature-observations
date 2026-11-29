@@ -1106,6 +1106,11 @@ for (const block of blocks) {
     border-radius: 6px;
   }
 
+  .journal-entry :global(.tiptap[contenteditable="true"]:focus-visible) {
+    outline: 2px solid var(--mno-focus-color, #788e7b);
+    outline-offset: -2px;
+  }
+
   .journal-entry :global(.tiptap[contenteditable="true"]) {
     min-height: 200px;
     padding: 10px;

@@ -85,7 +85,7 @@
   >
 </svelte:head>
 
-<main class="journal">
+<main class="journal focus-surface">
   <div class="journal-content">
     <header class="journal-header">
       <a href="/" class="back-link">← My Nature Observations</a>

@@ -90,7 +90,7 @@
   >
 </svelte:head>
 
-<main class="journal">
+<main class="journal focus-surface">
   <div class="journal-content">
     <header class="journal-header">
       <a href={backHref} class="back-link">
