@@ -197,3 +197,74 @@ externa öppnaren ersattes av en testdubbel för att kontrollera adresserna.
 
 **Övriga automatiska kontroller.** 18 fokuserade tester passerade.
 Svelte-kontrollen rapporterade inga fel eller varningar.
+
+### Utforska fågelobservationer
+
+Den första utforskaren följer [konceptets avsnitt 9](../vision/MNO_CONCEPT_v0.5.md#9-search-analysis-and-the-librarian).
+Tre redigerbara förslag och en egen fråga använder samma byggare. Staplar
+och lista delar frågan. Bakom varje resultat finns besök och länkar till
+originalposterna.
+
+Min livslista visar artantalet och en rad per art. Först sedd och senast
+sedd visar datum och plats från samma besök. Besöksdatum styr ordningen,
+med registrerad starttid och sedan besöks-ID som skiljekriterier samma
+dag. Arter över tid visar artantal per år eller månad. Platser där jag
+sett fåglar visar artantal per plats för valt urval och kan delas upp
+efter år eller månad. En plats eller period öppnar sin artlista, där
+varje art leder till underliggande besök. Samma art kan förekomma i
+flera perioder. Sparade MNO-plats-ID:n och
+eBirds källplats-ID:n hålls isär. Den aktuella läsmodellen ger ingen
+bekräftad platskoppling för eBird-besöken.
+
+Ett besök räknas en gång per sparat besöks-ID. Möjliga överlapp mellan
+manuella och importerade besök slås inte ihop. Livslistan räknar olika
+vetenskapliga namn efter normalisering av skiftläge, Unicode och
+blanksteg. Samma räkneregel används i period- och platsresultat. De
+dokumenterade namnbytena för gärdsmyg och sävsparv i
+[AviList-kopplingen](../../app/src-tauri/catalog/README.md#explorer-species-crosswalk)
+grupperas under aktuella namn. Trivialnamn och taxonkoder avgör inte
+grupperingen. Källnamnen och länkarna till samtliga besök finns kvar.
+
+Ett gemensamt namn styrker ingen gemensam artavgränsning. Rader som
+saknar stöd för artavgränsningen markeras. Gråkråka och kråka behåller sina
+skilda vetenskapliga namn. Rapporteringsformer, till exempel stadsduva,
+visas med sitt källnamn och ingår som egna namn när namnen skiljer sig.
+eBird X är förekomst med ospecificerat antal individer. Inga importerade
+fält skrivs om.
+
+Livslistan visar totalsiffran först med val för totalt, per år och per
+månad. Periodstaplarna kan öppnas för att visa namnen bakom siffran.
+Sökning i listan ändrar inte frågans total. Frågebyggaren öppnas med
+Redigera frågan. Nya arter över tid, ytterligare diagramtyper, sparade
+vyer och ögonblicksbilder hör till senare iterationer.
+
+Användaren gav positiv återkoppling om livslistans nya upplägg med
+totalsiffra först. Rubriken visas som **Antal arter / Species count**.
+Räkneregeln för vetenskapliga namn, rapporteringsformer och taxonomiska
+undantag beskrivs under **Så räknas resultatet**. Återkopplingen gäller
+layouten och ska läsas separat från verifieringen nedan.
+
+**macOS DEV.** Användaren bekräftade därefter att utforskaren fungerar i
+appen.
+
+**Automatiska kontroller.** Fyra fokuserade tester täcker normaliserade
+vetenskapliga namn mellan källor, dokumenterade namnbyten, taxonomiska
+undantag och avgränsning efter period, plats och källa. Svelte-kontrollen
+rapporterade inga fel eller varningar och frontendbygget lyckades.
+
+**Chrome med syntetiska data.** Svenska och engelska kontrollerades vid
+340 och 900 pixlar. Kontrollen omfattar tangentbordsnavigering, sökning,
+periodresultat, oförändrade filter vid källbyte och återgång till samma
+fråga och resultat. Ett separat återmonteringssteg provade sidans
+navigeringsögonblicksbild för en öppen besökslista.
+
+### Uppföljning – alternativa diagram
+
+Prova alternativa diagram med samma fråga, filter och besöksunderlag.
+En platsbaserad ytkarta (treemap) kan visa fågelnamn inom varje plats.
+Låt rutans area motsvara antal olika besök där namnet noterades på den
+platsen. Ett namn bidrar högst en gång per besök även med flera rader,
+och X räknas som förekomst. Själva besökens individantal påverkar inte
+ytan. Varje ruta ska kunna öppna sina underliggande besök, med en
+tangentbordstillgänglig lista som alternativ. Diagramförsöket görs i en
+senare iteration.
