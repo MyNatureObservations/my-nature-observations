@@ -157,6 +157,21 @@ synlighet för tangentbordsfokus i hela appen. Tillbakalänken i en
 observationsdetalj är ett exempel att ta med. Den designöversynen ligger
 utanför platsöversiktens checkpoint.
 
+Den samlade fokusrättningen återanvänder MNO:s rundade hörn och håller
+fokuslinjen innanför kontroller i rullbara vyer. Länkar direkt i
+journaltexten behåller en liten marginal mellan text och fokuslinje.
+283 fokuserade tester och renderade Chrome-kontroller vid 340 och 900
+pixlar täckte synligt fokus, rullkanter och fokusåtergång. De syntetiska
+Chrome-kontrollerna ersätter inte kontroll i macOS-paketet.
+
+**Paketerad macOS v0.4.0 – återstår.** Tabba framåt och bakåt vid smal och
+normal fönsterbredd i journalen, manuella och importerade
+observationsdetaljer, Platsöversikten, platsgalleriet, bildvisaren och
+utforskaren. Kontrollera rundade, synliga fokusramar vid rullkanterna.
+Stäng Platsöversikten och bildvisaren med Escape och gå tillbaka från
+ett utforskningsresultat. Fokus ska återgå till respektive öppningskontroll.
+
+
 ### Bilder på platsen
 
 Bildsamlingen öppnas på begäran för en egen plats. Den visar lagrade

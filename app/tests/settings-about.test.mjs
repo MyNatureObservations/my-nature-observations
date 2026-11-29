@@ -82,27 +82,42 @@ test('shared saved-place fields retain labels, decimal inputs and contained visi
   const panel=read('../src/lib/components/PlaceMapPanel.svelte'); compile(panel,{generate:'client'});
   for(const key of ['place_name','place_latitude','place_longitude']) assert.match(panel,new RegExp(`<label>\\{m\\.${key}[\\s\\S]*?<input`));
   assert.equal((panel.match(/inputmode="decimal"/g)||[]).length,2);
-  const rules = parse(panel, { modern: true }).css.children
+  const styleRules = source => parse(source, { modern: true }).css.children
     .filter(rule => rule.type === 'Rule')
     .map(rule => ({
-      selectors: rule.prelude.children.map(selector => panel.slice(selector.start, selector.end)),
+      selectors: rule.prelude.children.map(selector => source.slice(selector.start, selector.end)),
       declarations: Object.fromEntries(rule.block.children
         .filter(node => node.type === 'Declaration')
         .map(node => [node.property, node.value])),
     }));
+  const rules = styleRules(panel);
   const input = rules.find(rule => rule.selectors.includes('input')).declarations;
   const sidebar = rules.find(rule => rule.selectors.includes('aside')).declarations;
-  const resolveSidebarValue = value => value?.replace(/var\((--[\w-]+)\)/g, (_, name) => sidebar[name] ?? '');
+  const shared = styleRules(`<style>${read('../src/lib/keyboard-focus.css')}</style>`)
+    .find(rule => rule.selectors.includes(':root')).declarations;
+  const resolve = (value, variables, visited = []) => (value ?? '').replace(
+    /var\(\s*(--[\w-]+)\s*(?:,\s*([^()]+))?\)/g,
+    (_, name, fallback) => {
+      assert.ok(!visited.includes(name), `cyclic CSS variable ${name}`);
+      return resolve(variables[name] ?? fallback, variables, [...visited, name]).trim();
+    },
+  );
   assert.equal(input.appearance, 'none');
   assert.equal(input['box-sizing'], 'border-box');
   assert.equal(input['min-width'], '0');
-  assert.match(resolveSidebarValue(input['border-radius']), /^[1-9]\d*(?:\.\d+)?px$/);
+  for (const variables of [{ ...shared, ...sidebar }, sidebar]) {
+    const radius = resolve(input['border-radius'], variables);
+    assert.match(radius, /^(?:\d+(?:\.\d+)?|\.\d+)px$/);
+    assert.ok(Number.parseFloat(radius) > 0, 'saved-place fields need a positive corner radius');
+  }
 
   const focus = rules.find(rule => rule.selectors.some(selector =>
     /\binput\b[^{}]*:focus-visible/.test(selector)) && rule.declarations['box-shadow']);
   assert.ok(focus, 'keyboard focus must add a visible inset line to the rounded input');
-  assert.match(resolveSidebarValue(focus.declarations['box-shadow']),
-    /^inset\s+0\s+0\s+0\s+2px\s+#[0-9a-f]{6}$/i);
+  for (const variables of [{ ...shared, ...sidebar }, sidebar]) {
+    assert.match(resolve(focus.declarations['box-shadow'], variables),
+      /^inset\s+0\s+0\s+0\s+2px\s+#[0-9a-f]{6}$/i);
+  }
   assert.ok(rules.some(rule => rule.selectors.includes('form') && rule.selectors.includes('label')
     && rule.declarations['min-width'] === '0'));
 });

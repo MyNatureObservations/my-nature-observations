@@ -399,7 +399,7 @@
 
 <svelte:window onpointerdown={(event) => { if (event.button === 0 && menu && !menuElement?.contains(event.target as Node)) menu = false; }} />
 
-<div id="navigation-map" class="map-panel" bind:this={panel} tabindex="-1" role="dialog" aria-label={m.map_panel_title({}, { locale })}
+<div id="navigation-map" class="map-panel focus-surface" bind:this={panel} tabindex="-1" role="dialog" aria-label={m.map_panel_title({}, { locale })}
   onkeydown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (menu) { menu = false; searchInput?.focus(); } else if (discardOpen) { discardOpen = false; } else if (deleteTarget) { if (!busy) deleteTarget = null; } else if (form && !busy) { protect(() => { resetForm(); searchInput?.focus(); }); } else close(); } }}>
   <header inert={blockedOpen}><h2>{m.map_panel_title({}, { locale })} · {(request.mode === "journal" || request.mode === "observation") ? m.place_choose({}, { locale }) : request.mode === "default" ? m.weather_default_title({}, { locale }) : m.places_overview_title({}, { locale })}</h2>
     <button type="button" disabled={busy} onclick={close} aria-label={m.nav_close_panel({}, { locale })}>×</button></header>
@@ -592,10 +592,10 @@
   header { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; }
   h2 { margin: 0; color: #435b47; font: 16px Georgia,serif; }
   button { background: transparent; border: 0; color: #435b47; font-size: 24px; padding: 4px 10px; cursor: pointer; }
-  button:focus-visible { outline: 2px solid #788e7b; outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--mno-focus-color, #788e7b); outline-offset: -2px; }
   p { color: var(--text-muted, #686d63); font: 12px system-ui,sans-serif; }
   .workspace { display: flex; flex: 1; min-height: 0; gap: 16px; }
-  aside { --sidebar-focus-color: #788e7b; --sidebar-radius-small: 4px; --sidebar-radius-control: 6px; width: 260px; flex: 0 0 auto; overflow: auto; scroll-padding-block-start: 64px; min-height: 0; font: 13px system-ui,sans-serif; }
+  aside { --sidebar-focus-color: var(--mno-focus-color, #788e7b); --sidebar-radius-small: var(--mno-focus-small-radius, 4px); --sidebar-radius-control: var(--mno-focus-control-radius, 6px); width: 260px; flex: 0 0 auto; overflow: auto; scroll-padding-block-start: 64px; min-height: 0; font: 13px system-ui,sans-serif; }
   .search { position: sticky; top: 0; z-index: 1; background: #f8f7f3; }
   aside button { font: inherit; border: 1px solid #d9d8d1; border-radius: var(--sidebar-radius-small); padding: 8px; margin: 4px 0; }
   .action-group { border-top: 1px solid var(--border,#d9d8d1); margin-top: 12px; padding-top: 8px; }

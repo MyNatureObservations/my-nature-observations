@@ -1,0 +1,19 @@
+/* Reuse MNO's small link and standard control corners for keyboard focus. */
+:root {
+  --mno-focus-color: #788e7b;
+  --mno-focus-small-radius: 4px;
+  --mno-focus-control-radius: 6px;
+}
+:where(.focus-surface) :where(a, summary, [tabindex="-1"]):focus-visible {
+  border-radius: var(--mno-focus-small-radius);
+}
+:where(.focus-surface) :where(button, input, select, textarea, [contenteditable="true"]):focus-visible {
+  border-radius: var(--mno-focus-control-radius);
+}
+.focus-surface :where(a, button, summary, input, select, textarea, [tabindex], [contenteditable="true"]):focus-visible {
+  outline: 2px solid var(--mno-focus-color);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  :root { --mno-focus-color: Highlight; }
+}

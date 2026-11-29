@@ -594,5 +594,5 @@
   .picker-footer button { min-height: 44px; border: 1px solid #d3d4ce; border-radius: 6px; padding: 8px 14px; background: transparent; color: var(--accent, #435b47); }
   .review-footer { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .review-footer .primary { background: #607763; color: white; border-color: #607763; }
-  .linked-picker :is(button,input):focus-visible { outline: 2px solid #788e7b; outline-offset: 2px; }
+  .linked-picker :is(button,input):focus-visible { outline: 2px solid var(--mno-focus-color, #788e7b); outline-offset: -2px; }
 </style>

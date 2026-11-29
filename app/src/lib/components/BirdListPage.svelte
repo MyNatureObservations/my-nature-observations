@@ -72,7 +72,7 @@
  });
 </script>
 <svelte:head><title>{m.bird_list({}, {locale:language.current})} — MNO</title></svelte:head>
-<main>
+<main class="focus-surface">
  {#if available===false}<a href={entryId?entryHref(entryId):"/"}>← {entryId?m.bird_back_entry({}, {locale:language.current}):m.restore_back_to_home({}, {locale:language.current})}</a><p>{m.bird_unavailable({}, {locale:language.current})}</p>
  {:else if failed}<a href={origin}>← {entryId?m.bird_back_entry({}, {locale:language.current}):m.bird_overview({}, {locale:language.current})}</a><p role="alert">{m.bird_load_failed({}, {locale:language.current})}</p>
  {:else if list}

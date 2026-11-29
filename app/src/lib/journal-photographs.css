@@ -12,6 +12,11 @@
 :is(.tiptap, .journal-text) blockquote { clear: both; margin: 24px 0; padding-left: 20px; border-left: 2px solid #d9d8d1; }
 :is(.tiptap, .journal-text) pre { clear: both; overflow-x: auto; white-space: pre; font-size: 15px; }
 :is(.tiptap, .journal-text) a { color: #435b47; }
+/* A prose link has no control padding to contain an inset line. */
+:is(.tiptap, .journal-text) a:focus-visible {
+  border-radius: var(--mno-focus-small-radius, 4px);
+  outline-offset: 1px;
+}
 :is(.tiptap, .journal-text) hr { clear: both; border: 0; border-top: 1px solid #d9d8d1; margin: 24px 0; }
 .mno-photograph { position: relative; display: block; clear: both; width: min(640px, var(--photo-natural-width, 640px), 100%); max-width: 100%; margin: 24px 0; }
 .mno-photograph[data-placement="row"] { margin-inline: auto; text-align: center; }
@@ -25,7 +30,8 @@
   .mno-photograph[data-placement="right"] { float: right; margin-left: 20px; }
   .mno-photograph:is([data-placement="left"], [data-placement="right"]):is([data-size="medium"], [data-size="large"]) { width: min(360px, 45%, var(--photo-natural-width, 360px)); }
 }
-.mno-photograph:focus-visible, .mno-photograph.ProseMirror-selectednode { outline: 2px solid #788e7b; outline-offset: 4px; }
+.mno-photograph.ProseMirror-selectednode { outline: 2px solid #788e7b; outline-offset: 4px; }
+.mno-photograph:focus-visible { border-radius: var(--mno-focus-control-radius, 6px); outline: 2px solid var(--mno-focus-color, #788e7b); outline-offset: -2px; }
 .mno-photo-options { box-sizing: border-box; min-width: 40px; min-height: 40px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: absolute; top: 8px; right: 8px; opacity: 0; pointer-events: none; border: 1px solid #d9d8d1; border-radius: 6px; background: #faf9f6; color: #435b47; padding: 6px 10px; font: 13px/1.5 system-ui, sans-serif; cursor: pointer; }
 .mno-photograph:is(:focus-within,.ProseMirror-selectednode) .mno-photo-options { opacity: 1; pointer-events: auto; }
 .mno-photo-menu, .mno-photo-dialog { box-sizing: border-box; border: 1px solid #d9d8d1; border-radius: 8px; background: #faf9f6; color: #343530; padding: 8px; font: 14px/1.5 system-ui, sans-serif; box-shadow: 0 8px 24px #34353020; }

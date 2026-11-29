@@ -1,5 +1,6 @@
 <script lang="ts">
   import "$lib/journal-photographs.css";
+  import "$lib/keyboard-focus.css";
   import ApplicationZoom from "$lib/components/ApplicationZoom.svelte";
   import DevelopmentIndicator from "$lib/components/DevelopmentIndicator.svelte";
   import { onMount, setContext } from "svelte";
@@ -81,7 +82,7 @@
 <style>
   .restore-result { margin: 20px auto; max-width: 640px; padding: 0 28px; color: #435b47; }
   :global(:focus-visible) {
-    outline: 2px solid #788e7b;
+    outline: 2px solid var(--mno-focus-color, #788e7b);
     outline-offset: 3px;
   }
 </style>

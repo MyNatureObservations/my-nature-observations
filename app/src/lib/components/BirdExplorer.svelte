@@ -287,7 +287,7 @@
  select{width:100%;min-width:0}
  button{cursor:pointer}
  button:hover,button[aria-pressed="true"]{background:#eef1eb}
- :is(button,select,input,summary):focus-visible{outline:2px solid #607862;outline-offset:2px}
+ :is(button,select,input,summary):focus-visible{outline:2px solid var(--mno-focus-color, #607862);outline-offset:-2px}
  .suggestions button{text-align:left}
  .display{display:flex;gap:6px;margin-bottom:10px}
  ul{list-style:none;padding:0}
@@ -306,7 +306,7 @@
  .search{max-width:25rem;margin-bottom:10px}
  .counting{margin:10px 0;color:#60675d}
  .counting summary{cursor:pointer;color:#435b47}
- .counting summary:focus-visible{outline:2px solid #607862;outline-offset:2px}
+ .counting summary:focus-visible{outline:2px solid var(--mno-focus-color, #607862);outline-offset:-2px}
  .counting p{margin:6px 0}
  .visits small{display:block;padding:0 4px 5px;color:#60675d}
 </style>

@@ -28,7 +28,7 @@ test('observation explorer reads visits, updates questions and restores keyboard
     if(command==='read_bird_lists')return {generation:1,data:visits};
     throw Error(command);
    }`,
-  'bird-main':`import {mount,unmount} from 'svelte';import {language} from '${root}/src/lib/language.svelte.ts';
+  'bird-main':`import '${root}/src/lib/keyboard-focus.css';import {mount,unmount} from 'svelte';import {language} from '${root}/src/lib/language.svelte.ts';
    import Explorer from '${root}/src/routes/observations/explore/+page.svelte';
    language.current=new URLSearchParams(location.search).get('locale')??'en';
    window.moduleOff=new URLSearchParams(location.search).has('off');
@@ -94,6 +94,7 @@ test('observation explorer reads visits, updates questions and restores keyboard
   assert.equal(await evaluate('document.querySelectorAll("main section ul .result").length'),3);
   await evaluate('document.querySelector("main section>button").focus()');await key('Enter','Enter',13);
   assert.equal(await evaluate('document.activeElement.closest(".period-results")!==null'),true);
+  assert.deepEqual(await evaluate('(()=>{const s=getComputedStyle(document.activeElement);return [s.outlineStyle,s.outlineOffset,s.borderRadius]})()'),['solid','-2px','6px']);
   assert.equal(await evaluate('document.querySelector(".display button:last-child").ariaPressed'),'true');
   await evaluate('document.querySelector(".editor summary").click()');
   await select(3,'2026');await select(4,'ebird:L1');
@@ -112,6 +113,7 @@ test('observation explorer reads visits, updates questions and restores keyboard
   assert.equal(await evaluate('document.activeElement.classList.contains("result")'),true);
   await evaluate('document.querySelector("main section>button").click()');
   assert.equal(await evaluate('document.activeElement.closest(".period-results")!==null'),true);
+  assert.deepEqual(await evaluate('(()=>{const s=getComputedStyle(document.activeElement);return [s.outlineStyle,s.outlineOffset,s.borderRadius]})()'),['solid','-2px','6px']);
   assert.equal(await evaluate('document.querySelector(".display button:last-child").ariaPressed'),'true');
   await evaluate('document.querySelector(".editor summary").click()');
   assert.deepEqual(await evaluate('[...document.querySelectorAll("select")].slice(3).map(e=>e.value)'),['2026','ebird:L1','']);

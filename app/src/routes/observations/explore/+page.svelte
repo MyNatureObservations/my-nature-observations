@@ -52,7 +52,7 @@
  });
 </script>
 <svelte:head><title>{m.explore_title({},options)} — MNO</title></svelte:head>
-<main>
+<main class="focus-surface">
  <a href="/observations">← {m.bird_overview({},options)}</a>
  <h1>{m.explore_title({},options)}</h1>
  {#if status==="ready"}<BirdExplorer {lists} locale={language.current} bind:question bind:selectedKey bind:returnKey bind:speciesKey/>
@@ -64,5 +64,5 @@
  main{max-width:824px;margin:0 auto;padding:24px clamp(16px,5vw,32px) 60px;color:var(--text,#343530);font:17px/1.5 Georgia,serif}
  h1{font:normal 28px/1.3 Georgia,serif;margin:14px 0 18px}
  a{color:#435b47;font:13px system-ui}
- a:focus-visible{outline:2px solid #607862;outline-offset:3px}
+ a:focus-visible{outline:2px solid var(--mno-focus-color, #607862);outline-offset:-2px}
 </style>
