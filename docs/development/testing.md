@@ -852,3 +852,15 @@ Exact tested build: `6de2c589e4d2735ba2668e32a0715604b764f43e`.
 DMG SHA-256: `248d25b3a4579677f57dabae11c011f9ce98cbaeb38e329f992c8f4e8086f682`.
 See the [acceptance record](MNO_macOS_0.3.0_RC1_Acceptance.md#public-download-installation)
 for the public asset verification and earlier RC1 checks.
+
+
+## macOS v0.4.0 RC1 packaged acceptance
+
+The project owner confirmed the upgrade from public v0.3.0, journal creation
+and unlinking from manual and imported eBird visits, Places and its photo
+gallery, Macaulay links, explorer drill-down and return, keyboard focus, and
+Backup → Restore and Export → Open Import after restart in separate targets.
+
+The tested build is `8cbe8c0d94ce0f2535354972752cef72c3ad377e`. See the
+[RC1 acceptance record](MNO_macOS_0.4.0_RC1_Acceptance.md) for the accepted DMG
+checksum and separate automated and artifact evidence.
