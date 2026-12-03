@@ -864,3 +864,13 @@ Backup → Restore and Export → Open Import after restart in separate targets.
 The tested build is `8cbe8c0d94ce0f2535354972752cef72c3ad377e`. See the
 [RC1 acceptance record](MNO_macOS_0.4.0_RC1_Acceptance.md) for the accepted DMG
 checksum and separate automated and artifact evidence.
+
+## macOS v0.4.0 public-download installation
+
+The project owner confirmed that the app installed from the
+[public macOS v0.4.0 prerelease](https://github.com/MyNatureObservations/my-nature-observations/releases/tag/v0.4.0)
+worked after restart, with journal content and module settings preserved.
+This check is separate from the earlier RC1 package acceptance.
+
+See the [public-download acceptance record](MNO_macOS_0.4.0_RC1_Acceptance.md#public-download-installation)
+for the tested build and verified DMG checksum.

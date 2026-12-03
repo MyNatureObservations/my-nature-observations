@@ -63,3 +63,16 @@ Launch the production app normally so it uses the account's normal journal path.
 
 The prior DEV evidence and public CI are separate from acceptance of the
 finished package. See the [release notes](MNO_macOS_0.4.0_Release_Notes.md).
+
+## Public-download installation
+
+The project owner confirmed that the app installed from the
+[public macOS v0.4.0 prerelease](https://github.com/MyNatureObservations/my-nature-observations/releases/tag/v0.4.0)
+worked after restart and preserved the existing journal content and module
+settings. This check took place after publication, separately from RC1
+package acceptance.
+
+The public tag resolves to the [tested build commit](https://github.com/MyNatureObservations/my-nature-observations/commit/8cbe8c0d94ce0f2535354972752cef72c3ad377e).
+At publication, both public assets were downloaded. The manifest named
+`My-Nature-Observations-0.4.0-macos-arm64.dmg`, and the DMG matched the verified
+SHA-256 `229486b36b642104ba7164194c8f429fbbb302596bd9ef0bcf8865e98d6bcfeb`.
