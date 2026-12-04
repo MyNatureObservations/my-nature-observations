@@ -81,14 +81,8 @@ mod tests {
         crate::storage_content::verify_v6(&mut db, &std::sync::atomic::AtomicBool::new(false))
             .unwrap();
         db.close().unwrap();
-        #[cfg(not(target_os = "macos"))]
-        {
-            let before = std::fs::read(&path).unwrap();
-            assert_eq!(
-                crate::database::initialize_database(&path).unwrap_err(),
-                "database_schema_platform_unsupported"
-            );
-            assert_eq!(std::fs::read(&path).unwrap(), before);
-        }
+        let before = std::fs::read(&path).unwrap();
+        crate::database::initialize_database(&path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 }

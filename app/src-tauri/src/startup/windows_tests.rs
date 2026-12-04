@@ -8,11 +8,34 @@ use std::{
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
+fn schema4_initializer(path: &Path, new: bool) -> Result<(), String> {
+    if new {
+        database::create_current_database(path)
+    } else {
+        database::initialize_database(path)
+    }
+}
+
+// Keep the establishment and generation-protocol fixtures at their original schema.
+fn initialize_legacy(state: &DatabaseState, root: &Path) -> Result<PathBuf, String> {
+    migration_probe::with_initializer(schema4_initializer, || state.initialize_startup(root))
+}
+
+fn install_legacy(
+    state: &DatabaseState,
+    root: &Path,
+    install: impl FnOnce(database::DataLocation) -> bool,
+) -> Result<bool, crate::startup_error::Failure> {
+    migration_probe::with_initializer(schema4_initializer, || {
+        crate::install_journal_location(state, root, install)
+    })
+}
+
 fn created() -> (TempDir, PathBuf) {
     let parent = TempDir::new().unwrap();
     let root = parent.path().join("app");
     let state = DatabaseState::default();
-    state.initialize_startup(&root).unwrap();
+    initialize_legacy(&state, &root).unwrap();
     drop(state);
     (parent, root)
 }
@@ -48,7 +71,7 @@ fn first_launch_nested_boundary_and_repeated_startup_validate_current_schema() {
     drop(boundary);
     let root = parent.path().join("journal");
     let state = DatabaseState::default();
-    let path = state.initialize_startup(&root).unwrap();
+    let path = initialize_legacy(&state, &root).unwrap();
     database::initialize_database(&path).unwrap();
     assert!(state.operation(None).is_ok());
     assert!(DirectoryLease::acquire(&root).is_err());
@@ -56,7 +79,7 @@ fn first_launch_nested_boundary_and_repeated_startup_validate_current_schema() {
     let before = fs::read(&path).unwrap();
     for _ in 0..3 {
         let state = DatabaseState::default();
-        assert_eq!(state.initialize_startup(&root).unwrap(), path);
+        assert_eq!(initialize_legacy(&state, &root).unwrap(), path);
         assert!(state.operation(None).is_ok());
     }
     assert_eq!(fs::read(path).unwrap(), before);
@@ -80,7 +103,7 @@ fn existing_and_late_database_destinations_are_never_overwritten() {
         b"concurrent creator"
     );
     let state = DatabaseState::default();
-    assert!(state.initialize_startup(&root).is_err());
+    assert!(initialize_legacy(&state, &root).is_err());
     assert!(state.operation(None).is_err());
     assert_eq!(
         fs::read(root.join("mno.sqlite")).unwrap(),
@@ -92,14 +115,14 @@ fn concurrent_startup_owner_is_excluded_and_data_is_preserved() {
     let parent = TempDir::new().unwrap();
     let root = parent.path().join("app");
     let owner = DatabaseState::default();
-    let path = owner.initialize_startup(&root).unwrap();
+    let path = initialize_legacy(&owner, &root).unwrap();
     let before = fs::read(&path).unwrap();
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
                 let other = DatabaseState::default();
                 assert_eq!(
-                    other.initialize_startup(&root).unwrap_err(),
+                    initialize_legacy(&other, &root).unwrap_err(),
                     "database_directory_in_use"
                 );
                 assert!(other.operation(None).is_err());
@@ -109,7 +132,7 @@ fn concurrent_startup_owner_is_excluded_and_data_is_preserved() {
     });
     assert_eq!(fs::read(path).unwrap(), before);
     drop(owner);
-    DatabaseState::default().initialize_startup(&root).unwrap();
+    initialize_legacy(&DatabaseState::default(), &root).unwrap();
 }
 #[test]
 fn corrupt_marker_database_and_missing_established_database_fail_without_changes() {
@@ -123,7 +146,7 @@ fn corrupt_marker_database_and_missing_established_database_fail_without_changes
         };
         let before = bytes(&root);
         let state = DatabaseState::default();
-        assert!(state.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&state, &root).is_err());
         assert!(state.operation(None).is_err());
         assert_eq!(bytes(&root), before);
         if fault == "missing" {
@@ -144,7 +167,7 @@ fn sidecars_and_recovery_artifacts_still_block_without_cleanup() {
         fs::write(root.join("backup-sentinel"), b"backup").unwrap();
         let before = bytes(&root);
         let state = DatabaseState::default();
-        assert!(state.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&state, &root).is_err());
         assert!(state.operation(None).is_err());
         assert!(state.maintenance().is_err());
         assert_eq!(bytes(&root), before);
@@ -157,12 +180,12 @@ fn write_and_sync_failures_never_create_a_ready_or_replacement_journal() {
         let parent = TempDir::new().unwrap();
         let root = parent.path().join("app");
         let state = DatabaseState::default();
-        assert!(with_fault(point, || state.initialize_startup(&root)).is_err());
+        assert!(with_fault(point, || initialize_legacy(&state, &root)).is_err());
         assert!(state.operation(None).is_err());
         assert!(!root.join("mno.sqlite").exists());
         let before = bytes(&root);
         let next = DatabaseState::default();
-        assert!(next.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&next, &root).is_err());
         assert_eq!(bytes(&root), before);
     }
 }
@@ -192,7 +215,7 @@ fn marker_publication_is_no_clobber_and_errors_preserve_published_evidence() {
         }
         drop(lease);
         let state = DatabaseState::default();
-        assert!(state.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&state, &root).is_err());
         assert!(!root.join("mno.sqlite").exists());
         assert_eq!(fs::read(root.join(established::NAME)).unwrap(), marker);
     }
@@ -207,7 +230,7 @@ fn marker_sharing_denial_is_reported_without_changing_existing_journal() {
         .unwrap();
     let before = bytes(&root);
     let state = DatabaseState::default();
-    let error = state.initialize_startup(&root).unwrap_err();
+    let error = initialize_legacy(&state, &root).unwrap_err();
     assert!(error.contains("database_startup_io"), "{error}");
     assert!(state.operation(None).is_err());
     assert_eq!(bytes(&root), before);
@@ -230,7 +253,7 @@ fn reparse_roots_and_nonlocal_paths_are_rejected_before_journal_creation() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(DatabaseState::default().initialize_startup(&link).is_err());
+    assert!(initialize_legacy(&DatabaseState::default(), &link).is_err());
     assert_eq!(fs::read_dir(&target).unwrap().count(), 1);
     assert_eq!(fs::read(target.join("preserve")).unwrap(), b"not touched");
     fs::remove_dir(link).unwrap();
@@ -307,7 +330,7 @@ fn interrupted_initialization_blocks_ambiguity_and_can_validate_a_complete_datab
         let before = bytes(&root);
         for _ in 0..2 {
             let state = DatabaseState::default();
-            let result = state.initialize_startup(&root);
+            let result = initialize_legacy(&state, &root);
             if stage == "created" {
                 let path = result.unwrap();
                 database::initialize_database(&path).unwrap();
@@ -345,7 +368,7 @@ fn final_database_flush_sharing_failure_does_not_return_ready() {
     let before = bytes(&root);
     drop(held);
     let state = DatabaseState::default();
-    let path = state.initialize_startup(&root).unwrap();
+    let path = initialize_legacy(&state, &root).unwrap();
     database::initialize_database(&path).unwrap();
     assert_eq!(bytes(&root), before);
 }
@@ -369,7 +392,7 @@ fn independently_reopened_invalid_new_content_is_not_admitted() {
     assert!(result.is_err());
     let before = bytes(&root);
     let state = DatabaseState::default();
-    assert!(state.initialize_startup(&root).is_err());
+    assert!(initialize_legacy(&state, &root).is_err());
     assert!(state.operation(None).is_err());
     assert_eq!(bytes(&root), before);
 }
@@ -468,7 +491,7 @@ fn unsafe_managed_layout_never_falls_back_to_legacy() {
         }
         let before_candidate = fs::read(&candidate).ok();
         let state = DatabaseState::default();
-        let error = state.initialize_startup(&root).unwrap_err();
+        let error = initialize_legacy(&state, &root).unwrap_err();
         let expected = match case {
             "pending" => "database_managed_verification_failed",
             "admitted" | "wrong_schema" => "database_managed_verification_failed",
@@ -493,7 +516,7 @@ fn unsafe_managed_layout_never_falls_back_to_legacy() {
 fn legacy_ready_uses_one_path_and_rejects_hardlinked_database() {
     let (_temp, root) = created();
     let state = DatabaseState::default();
-    let path = state.initialize_startup(&root).unwrap();
+    let path = initialize_legacy(&state, &root).unwrap();
     assert_eq!(path, root.canonicalize().unwrap().join("mno.sqlite"));
     assert_eq!(state.ready_database_path().unwrap(), path);
     assert!(fs::rename(&path, root.join("substitute.sqlite")).is_err());
@@ -502,7 +525,7 @@ fn legacy_ready_uses_one_path_and_rejects_hardlinked_database() {
     let alias = root.join("alias.sqlite");
     fs::hard_link(&path, &alias).unwrap();
     let blocked = DatabaseState::default();
-    assert!(blocked.initialize_startup(&root).is_err());
+    assert!(initialize_legacy(&blocked, &root).is_err());
     assert!(blocked.ready_database_path().is_err());
     assert_eq!(fs::read(path).unwrap(), original);
     assert_eq!(fs::read(alias).unwrap(), original);
@@ -549,7 +572,7 @@ fn managed_lifecycle(initial_phase: super::generation_selection::Phase) {
     let writer = OpenOptions::new().write(true).open(&path).unwrap();
     let blocked = DatabaseState::default();
     assert_eq!(
-        crate::install_journal_location(&blocked, &root, |_| {
+        install_legacy(&blocked, &root, |_| {
             panic!("blocked startup must not install DataLocation")
         }),
         Ok(true)
@@ -564,7 +587,7 @@ fn managed_lifecycle(initial_phase: super::generation_selection::Phase) {
         let state = DatabaseState::default();
         let mut location = None;
         assert!(
-            crate::install_journal_location(&state, &root, |value| {
+            install_legacy(&state, &root, |value| {
                 location = Some(value);
                 true
             })
@@ -579,7 +602,7 @@ fn managed_lifecycle(initial_phase: super::generation_selection::Phase) {
             Phase::Admitted
         );
         assert!(!root.join(".generation-selection-in-progress").exists());
-        assert!(DatabaseState::default().initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&DatabaseState::default(), &root).is_err());
         assert!(fs::rename(&directory, directory.with_extension("moved")).is_err());
         assert!(fs::rename(&path, path.with_extension("moved")).is_err());
 
@@ -650,7 +673,7 @@ fn pending_admission_interruption_matrix_preserves_evidence_and_gates_ready() {
         let state = DatabaseState::default();
         with_admission_fault(point, || {
             assert_eq!(
-                crate::install_journal_location(&state, &root, |_| {
+                install_legacy(&state, &root, |_| {
                     panic!("interrupted admission must not install DataLocation")
                 }),
                 Ok(true),
@@ -679,12 +702,12 @@ fn pending_admission_interruption_matrix_preserves_evidence_and_gates_ready() {
         let retry = DatabaseState::default();
         if interrupted {
             assert_eq!(
-                retry.initialize_startup(&root).unwrap_err(),
+                initialize_legacy(&retry, &root).unwrap_err(),
                 "database_managed_publication_incomplete"
             );
         } else {
             assert_eq!(
-                retry.initialize_startup(&root).unwrap(),
+                initialize_legacy(&retry, &root).unwrap(),
                 path.canonicalize().unwrap()
             );
         }
@@ -718,7 +741,7 @@ fn explicit_restore_publishes_pending_and_restarts_from_legacy_then_admitted() {
     let mut previous = legacy.clone();
     for _ in 0..2 {
         let state = DatabaseState::default();
-        let opened = state.initialize_startup(&root).unwrap();
+        let opened = initialize_legacy(&state, &root).unwrap();
         // Startup canonicalizes the root, while the fixture may use a DOS short path.
         let previous_identity = identity(&File::open(&previous).unwrap()).unwrap();
         assert_eq!(
@@ -740,7 +763,7 @@ fn explicit_restore_publishes_pending_and_restarts_from_legacy_then_admitted() {
         );
         drop(state);
         let restarted = DatabaseState::default();
-        let selected = restarted.initialize_startup(&root).unwrap();
+        let selected = initialize_legacy(&restarted, &root).unwrap();
         assert_ne!(
             identity(&File::open(&selected).unwrap()).unwrap(),
             previous_identity
@@ -774,7 +797,7 @@ fn explicit_restore_interruption_preserves_legacy_and_backup_and_fails_closed() 
         let backup = restore_fixture(parent.path());
         let backup_bytes = fs::read(&backup).unwrap();
         let state = DatabaseState::default();
-        let legacy = state.initialize_startup(&root).unwrap();
+        let legacy = initialize_legacy(&state, &root).unwrap();
         let legacy_bytes = fs::read(&legacy).unwrap();
         let (candidate, _) = crate::backup::restore::prepare_windows_backup(&backup, None).unwrap();
         let maintenance = state.maintenance().unwrap();
@@ -787,14 +810,158 @@ fn explicit_restore_interruption_preserves_legacy_and_backup_and_fails_closed() 
         drop(state);
         let restarted = DatabaseState::default();
         if point == RestorePoint::Acknowledged {
-            assert_ne!(restarted.initialize_startup(&root).unwrap(), legacy);
+            assert_ne!(initialize_legacy(&restarted, &root).unwrap(), legacy);
         } else {
-            assert!(restarted.initialize_startup(&root).is_err(), "{point:?}");
+            assert!(initialize_legacy(&restarted, &root).is_err(), "{point:?}");
             assert!(restarted.operation(None).is_err());
         }
         assert_eq!(fs::read(&legacy).unwrap(), legacy_bytes);
         assert_eq!(fs::read(&backup).unwrap(), backup_bytes);
     }
+}
+
+#[test]
+fn c11_schema13_interrupted_restore_handoff_preserves_the_selected_journal() {
+    use established::windows::managed_layout::{
+        AdmissionPoint, RestorePoint, with_admission_fault, with_restore_fault,
+    };
+    use generation_selection::{Phase, Record};
+
+    for (point, recovery) in [
+        (RestorePoint::Namespace, false),
+        (RestorePoint::Copied, false),
+        (RestorePoint::Replaced, true),
+        (RestorePoint::Acknowledged, false),
+    ] {
+        let parent = TempDir::new().unwrap();
+        let root = parent.path().join("app");
+        let state = DatabaseState::default();
+        let previous = state.initialize_startup(&root).unwrap();
+        let previous_bytes = fs::read(&previous).unwrap();
+        let legacy = root.join("mno.sqlite");
+        let legacy_bytes = fs::read(&legacy).unwrap();
+        let archive = restore_fixture(parent.path());
+        let archive_bytes = fs::read(&archive).unwrap();
+        let (candidate, _) =
+            crate::backup::restore::prepare_windows_backup(&archive, None).unwrap();
+        state
+            .maintenance()
+            .unwrap()
+            .publish_windows_restore(&candidate)
+            .unwrap();
+        drop(state);
+
+        let head = root.join("generation-selection.json");
+        let pending = Record::decode(&fs::read(&head).unwrap()).unwrap();
+        assert_eq!(pending.phase, Phase::Pending);
+        let restored = root
+            .join("generations")
+            .join(&pending.generation)
+            .join("journal.sqlite");
+        let restored_bytes = fs::read(&restored).unwrap();
+        let state = DatabaseState::default();
+        assert!(
+            with_admission_fault(AdmissionPoint::Acknowledged, || state
+                .initialize_startup(&root))
+            .is_err()
+        );
+        assert!(state.operation(None).is_err());
+        let admitted = Record::decode(&fs::read(&head).unwrap()).unwrap();
+        assert_eq!(
+            (admitted.phase, admitted.generation),
+            (Phase::Admitted, pending.generation)
+        );
+        drop(state);
+
+        let state = DatabaseState::default();
+        assert!(
+            with_restore_fault(point, || state.initialize_startup(&root)).is_err(),
+            "{point:?}"
+        );
+        assert!(state.operation(None).is_err());
+        drop(state);
+        let copies = restored
+            .parent()
+            .unwrap()
+            .join("backups/bird-schema-upgrade");
+        let mut attempts = fs::read_dir(&copies).unwrap();
+        let retained = attempts
+            .next()
+            .unwrap()
+            .unwrap()
+            .path()
+            .join("schema4.sqlite");
+        assert!(attempts.next().is_none());
+        assert_eq!(fs::read(&retained).unwrap(), restored_bytes);
+
+        let restarted = DatabaseState::default();
+        if recovery {
+            assert!(restarted.initialize_startup(&root).is_err(), "{point:?}");
+            assert!(restarted.windows_recovery_available());
+            assert!(restarted.operation(None).is_err());
+        } else {
+            let active = restarted.initialize_startup(&root).unwrap();
+            assert_ne!(active, previous);
+            database::initialize_database(&active).unwrap();
+            let db = database::open_existing(&active).unwrap();
+            assert_eq!(
+                db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+                    .unwrap(),
+                13
+            );
+            let entries: Vec<(String, String)> = db
+                .prepare("SELECT id, title FROM journal_entries")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(entries, [("restore-a".into(), "Restored journal".into())]);
+            db.close().unwrap();
+        }
+        assert_eq!(fs::read(restored).unwrap(), restored_bytes);
+        assert_eq!(fs::read(retained).unwrap(), restored_bytes);
+        assert_eq!(fs::read(previous).unwrap(), previous_bytes);
+        assert_eq!(fs::read(legacy).unwrap(), legacy_bytes);
+        assert_eq!(fs::read(archive).unwrap(), archive_bytes);
+    }
+}
+
+#[test]
+fn c11_schema13_namespace_without_selection_blocks_the_legacy_root() {
+    use established::windows::managed_layout::{RestorePoint, with_restore_fault};
+
+    let (legacy_parent, root) = created();
+    let source = root.join("mno.sqlite");
+    let fixture_archive = restore_fixture(legacy_parent.path());
+    fs::copy(legacy_parent.path().join("source.sqlite"), &source).unwrap();
+    let original = fs::read(&source).unwrap();
+    let archive_bytes = fs::read(&fixture_archive).unwrap();
+    let state = DatabaseState::default();
+    assert!(
+        with_restore_fault(RestorePoint::Namespace, || state.initialize_startup(&root)).is_err()
+    );
+    assert!(state.operation(None).is_err());
+    drop(state);
+    assert!(!root.join("generation-selection.json").exists());
+    assert_eq!(fs::read_dir(root.join("generations")).unwrap().count(), 0);
+
+    let restarted = DatabaseState::default();
+    assert!(restarted.initialize_startup(&root).is_err());
+    assert!(restarted.windows_recovery_available());
+    assert!(restarted.operation(None).is_err());
+    assert_eq!(fs::read(&source).unwrap(), original);
+    let copies = root.join("backups/bird-schema-upgrade");
+    let mut attempts = fs::read_dir(copies).unwrap();
+    let retained = attempts
+        .next()
+        .unwrap()
+        .unwrap()
+        .path()
+        .join("schema4.sqlite");
+    assert!(attempts.next().is_none());
+    assert_eq!(fs::read(retained).unwrap(), original);
+    assert_eq!(fs::read(fixture_archive).unwrap(), archive_bytes);
 }
 
 #[test]
@@ -852,7 +1019,7 @@ fn confirmed_recovery_supersedes_managed_failures_and_keeps_original_evidence() 
         }
 
         let blocked = DatabaseState::default();
-        assert!(blocked.initialize_startup(&root).is_err(), "{case}");
+        assert!(initialize_legacy(&blocked, &root).is_err(), "{case}");
         assert!(DirectoryLease::acquire(&root).is_err());
         assert!(blocked.confirm_windows_recovery(&backup, None).is_err());
         assert!(
@@ -884,7 +1051,7 @@ fn confirmed_recovery_supersedes_managed_failures_and_keeps_original_evidence() 
         drop(blocked);
 
         let restarted = DatabaseState::default();
-        let path = restarted.initialize_startup(&root).unwrap();
+        let path = initialize_legacy(&restarted, &root).unwrap();
         let connection = database::open_existing(&path).unwrap();
         assert_eq!(
             connection
@@ -898,7 +1065,7 @@ fn confirmed_recovery_supersedes_managed_failures_and_keeps_original_evidence() 
         connection.close().unwrap();
         drop(restarted);
         let reopened = DatabaseState::default();
-        assert_eq!(reopened.initialize_startup(&root).unwrap(), path);
+        assert_eq!(initialize_legacy(&reopened, &root).unwrap(), path);
         let connection = database::open_existing(&path).unwrap();
         let title: String = connection
             .query_row(
@@ -934,7 +1101,7 @@ fn interrupted_recovery_remains_blocked_and_allows_explicit_retry() {
         fs::create_dir(root.join("generations")).unwrap();
         fs::write(root.join("generation-selection.json"), b"damaged head").unwrap();
         let state = DatabaseState::default();
-        assert!(state.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&state, &root).is_err());
         assert!(
             with_restore_fault(point, || state
                 .confirm_windows_recovery(&backup, Some(&digest)))
@@ -944,20 +1111,22 @@ fn interrupted_recovery_remains_blocked_and_allows_explicit_retry() {
         assert!(root.join(".generation-selection-in-progress").exists());
         drop(state);
         let retry = DatabaseState::default();
-        assert!(retry.initialize_startup(&root).is_err());
+        assert!(initialize_legacy(&retry, &root).is_err());
         retry
             .confirm_windows_recovery(&backup, Some(&digest))
             .unwrap();
         drop(retry);
         let failed_admission = DatabaseState::default();
         assert!(
-            with_admission_fault(AdmissionPoint::BeforeVerification, || failed_admission
-                .initialize_startup(&root))
+            with_admission_fault(AdmissionPoint::BeforeVerification, || initialize_legacy(
+                &failed_admission,
+                &root
+            ))
             .is_err()
         );
         assert!(failed_admission.operation(None).is_err());
         drop(failed_admission);
-        assert!(DatabaseState::default().initialize_startup(&root).is_ok());
+        assert!(initialize_legacy(&DatabaseState::default(), &root).is_ok());
     }
 }
 
@@ -971,7 +1140,7 @@ fn recovery_rejects_shared_or_hardlinked_staging_evidence() {
     fs::write(&staged, b"original staging evidence").unwrap();
 
     let state = DatabaseState::default();
-    assert!(state.initialize_startup(&root).is_err());
+    assert!(initialize_legacy(&state, &root).is_err());
     let competing = File::open(&staged).unwrap();
     assert!(
         state
@@ -1004,7 +1173,7 @@ fn desktop_startup_routes_missing_selection_to_recovery_without_installing_journ
     let ready = DatabaseState::default();
     let mut installed = None;
     assert_eq!(
-        crate::install_journal_location(&ready, &root, |location| {
+        install_legacy(&ready, &root, |location| {
             installed = Some(location);
             true
         }),
@@ -1018,7 +1187,7 @@ fn desktop_startup_routes_missing_selection_to_recovery_without_installing_journ
     fs::create_dir(&generations).unwrap();
     let blocked = DatabaseState::default();
     assert_eq!(
-        crate::install_journal_location(&blocked, &root, |_| {
+        install_legacy(&blocked, &root, |_| {
             panic!("Recovery must not install DataLocation")
         }),
         Ok(true)
@@ -1035,7 +1204,7 @@ fn desktop_startup_routes_missing_selection_to_recovery_without_installing_journ
     fs::write(&generations, b"unsupported layout").unwrap();
     let unsupported = DatabaseState::default();
     assert_eq!(
-        crate::install_journal_location(&unsupported, &root, |_| {
+        install_legacy(&unsupported, &root, |_| {
             panic!("unsupported startup must not install DataLocation")
         }),
         Err(crate::startup_error::Failure::Unavailable)

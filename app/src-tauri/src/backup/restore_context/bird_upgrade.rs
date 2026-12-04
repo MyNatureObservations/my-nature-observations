@@ -1,7 +1,8 @@
-//! macOS startup-only additive 4/5 -> current schema publication under the caller's DirectoryLease.
-//! Complete old and new databases exist before the single rename. Abandoned work
+//! Startup-only additive schema upgrade under the caller's DirectoryLease.
+//! Complete old and new databases exist before publication. Abandoned work
 //! is retained under backups and never treated as startup authority.
 use super::*;
+#[cfg(not(windows))]
 use crate::backup::pre_restore::durability::{self, SyncPoint};
 use crate::storage_content::Proof;
 
@@ -31,11 +32,20 @@ fn no_sidecars(path: &Path) -> Result<()> {
     Ok(())
 }
 fn sync_file(path: &Path) -> Result<()> {
+    #[cfg(windows)]
+    return crate::startup::established::windows::sync_upgrade_file(path).map_err(error);
+    #[cfg(not(windows))]
     durability::sync(SyncPoint::FinalFileBarrier, path).map_err(error)
 }
 fn sync_dir(path: &Path) -> Result<()> {
+    #[cfg(windows)]
+    return crate::startup::established::windows::pin_upgrade_directory(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(error);
+    #[cfg(not(windows))]
     durability::sync(SyncPoint::Directory, path).map_err(error)
 }
+#[cfg(all(test, target_os = "macos"))]
 fn verify(path: &Path, bird: bool) -> Result<Proof> {
     verify_for(path, if bird { 5 } else { 4 }, 4)
 }
@@ -97,11 +107,13 @@ fn verify_for(path: &Path, schema: u32, source: u32) -> Result<Proof> {
     result
 }
 // Called only after independent verification and checked SQLite closure.
+#[cfg(not(windows))]
 pub(crate) fn confirm(path: &Path) -> Result<()> {
     no_sidecars(path)?;
     sync_file(path)?;
     sync_dir(path.parent().ok_or("bird_schema_upgrade_parent_missing")?)
 }
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize(path: &Path) -> Result<()> {
     initialize_with(path, |point, _| {
         #[cfg(test)]
@@ -112,6 +124,7 @@ pub(crate) fn initialize(path: &Path) -> Result<()> {
         Ok(())
     })
 }
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_current(path: &Path) -> Result<()> {
     initialize_to(path, 12, |point, _| {
         #[cfg(test)]
@@ -122,13 +135,47 @@ pub(crate) fn initialize_current(path: &Path) -> Result<()> {
         Ok(())
     })
 }
+#[cfg(all(test, target_os = "macos"))]
 fn initialize_with(path: &Path, point: impl FnMut(&str, &Path) -> Result<()>) -> Result<()> {
     initialize_to(path, 5, point)
 }
+#[cfg(not(windows))]
 fn initialize_to(
     path: &Path,
     target: u32,
+    point: impl FnMut(&str, &Path) -> Result<()>,
+) -> Result<()> {
+    upgrade(
+        path,
+        target,
+        point,
+        |candidate, path, source, before, point| {
+            fs::rename(candidate, path).map_err(error)?;
+            point("after-publish", path)?;
+            sync_dir(candidate.parent().unwrap())?;
+            let root = path.parent().unwrap();
+            point("publication-flush", root)?;
+            sync_dir(root)?;
+            sync_file(path)?;
+            if verify_for(path, target, source)? != before {
+                return Err("bird_schema_upgrade_content_changed".into());
+            }
+            point("verified", path)
+        },
+    )
+}
+
+fn upgrade(
+    path: &Path,
+    target: u32,
     mut point: impl FnMut(&str, &Path) -> Result<()>,
+    publish: impl FnOnce(
+        &Path,
+        &Path,
+        u32,
+        Proof,
+        &mut dyn FnMut(&str, &Path) -> Result<()>,
+    ) -> Result<()>,
 ) -> Result<()> {
     no_sidecars(path)?;
     let mut active = ActiveDatabase::open(path).map_err(error)?;
@@ -157,14 +204,23 @@ fn initialize_to(
         let root = path.parent().ok_or("bird_schema_upgrade_parent_missing")?;
         let backups = root.join("backups");
         private::ensure_directory(&backups).map_err(error)?;
+        #[cfg(windows)]
+        let _backups_pin =
+            crate::startup::established::windows::pin_upgrade_directory(&backups).map_err(error)?;
         let staging = backups.join("bird-schema-upgrade");
         private::ensure_directory(&staging).map_err(error)?;
+        #[cfg(windows)]
+        let _staging_pin =
+            crate::startup::established::windows::pin_upgrade_directory(&staging).map_err(error)?;
         let directory = staging.join(uuid::Uuid::new_v4().to_string());
         private::ensure_directory(&directory).map_err(error)?;
+        #[cfg(windows)]
+        let _directory_pin =
+            crate::startup::established::windows::pin_upgrade_directory(&directory)
+                .map_err(error)?;
         sync_dir(&backups)?;
         sync_dir(&staging)?;
         sync_dir(root)?;
-        let flag = AtomicBool::new(false);
         let source = active.connection.as_mut().unwrap();
         full(source, source_schema)
             .map_err(|e| format!("database_content_validation_failed: {e}"))?;
@@ -184,7 +240,8 @@ fn initialize_to(
             "PRAGMA synchronous=EXTRA; PRAGMA fullfsync=ON; PRAGMA foreign_keys=ON;",
         )
         .map_err(error)?;
-        super::activation::copy(source, next, &flag).map_err(error)?;
+        super::sqlite_copy::copy::<rusqlite::Error>(source, next, |_| Ok(()), |rc| rc, |rc| rc)
+            .map_err(error)?;
         point("copied", &candidate)?;
         if source_schema == 4 {
             crate::database::bird_schema::upgrade(next)?;
@@ -261,17 +318,7 @@ fn initialize_to(
         {
             return Err("bird_schema_upgrade_content_changed".into());
         }
-        fs::rename(&candidate, path).map_err(error)?;
-        point("after-publish", path)?;
-        sync_dir(&directory)?;
-        point("publication-flush", root)?;
-        sync_dir(root)?;
-        sync_file(path)?;
-        if verify_for(path, target, source_schema)? != before {
-            return Err("bird_schema_upgrade_content_changed".into());
-        }
-        point("verified", path)?;
-        Ok(())
+        publish(&candidate, path, source_schema, before, &mut point)
     })();
     if let Some(db) = writer.0.take() {
         close(db);
@@ -282,47 +329,76 @@ fn initialize_to(
     result
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 #[cfg(test)]
+mod acceptance;
+#[cfg(test)]
+mod fixture;
+
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema6(path: &Path) -> Result<()> {
     initialize_to(path, 6, |_, _| Ok(()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema7(path: &Path) -> Result<()> {
     initialize_to(path, 7, |_, _| Ok(()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema8(path: &Path) -> Result<()> {
     initialize_to(path, 8, |_, _| Ok(()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema9(path: &Path) -> Result<()> {
     initialize_to(path, 9, |_, _| Ok(()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema10(path: &Path) -> Result<()> {
     initialize_to(path, 10, |_, _| Ok(()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema11(path: &Path) -> Result<()> {
     initialize_to(path, 11, |_, _| Ok(()))
 }
 
-// Ordinary macOS startup, after the directory lease and Recovery checkpoint.
+// Ordinary Unix startup, after the directory lease and Recovery checkpoint.
+#[cfg(not(windows))]
 pub(crate) fn initialize_ebird(path: &Path) -> Result<()> {
-    initialize_to(path, 13, |point, _| {
-        #[cfg(test)]
-        if std::env::var("MNO_BIRD_UPGRADE_CRASH").as_deref() == Ok(point) {
-            std::process::exit(77);
-        }
-        let _ = point;
-        Ok(())
-    })
+    initialize_to(path, 13, startup_checkpoint)
+}
+
+fn startup_checkpoint(point: &str, _: &Path) -> Result<()> {
+    #[cfg(test)]
+    if std::env::var("MNO_BIRD_UPGRADE_CRASH").as_deref() == Ok(point) {
+        std::process::exit(77);
+    }
+    let _ = point;
+    Ok(())
+}
+
+#[cfg(windows)]
+pub(crate) fn initialize_windows(
+    path: &Path,
+    publish: impl FnOnce(super::super::restore::WindowsCandidate) -> Result<()>,
+) -> Result<()> {
+    upgrade(
+        path,
+        13,
+        startup_checkpoint,
+        |candidate, path, source, before, point| {
+            let pinned =
+                super::super::restore::WindowsCandidate::from_upgrade(candidate).map_err(error)?;
+            if verify_for(candidate, 13, source)? != before {
+                return Err("bird_schema_upgrade_content_changed".into());
+            }
+            publish(pinned)?;
+            point("after-publish", path)
+        },
+    )
 }

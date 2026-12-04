@@ -279,4 +279,4 @@ mod tests {
 }
 
 #[cfg(windows)]
-pub(super) mod windows;
+pub(crate) mod windows;

@@ -39,14 +39,10 @@ pub(super) fn read(db: &Connection, entry: &str) -> Result<StoredWeather, String
         });
     }
     match version {
-        #[cfg(target_os = "macos")]
         13 if crate::database::ebird_schema::validate_schema(db).map_err(|e| e.to_string())? => {}
-        #[cfg(target_os = "macos")]
         12 if crate::database::bird_visit_weather::validate_schema(db)
             .map_err(|e| e.to_string())? => {}
-        #[cfg(target_os = "macos")]
         11 if crate::database::bird_captions::validate_schema(db).map_err(|e| e.to_string())? => {}
-        #[cfg(target_os = "macos")]
         10 if crate::database::bird_photos::validate_schema(db).map_err(|e| e.to_string())? => {}
         9 if crate::database::bird_requests::validate_schema(db).map_err(|e| e.to_string())? => {}
         8 if crate::database::bird_comments::validate_schema(db).map_err(|e| e.to_string())? => {}
@@ -505,7 +501,7 @@ mod legacy_tests {
         assert_eq!(
             db.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))
                 .unwrap(),
-            crate::database::SCHEMA_VERSION
+            13
         );
         let json: String = db
             .query_row("SELECT content_json FROM journal_entries", [], |r| r.get(0))

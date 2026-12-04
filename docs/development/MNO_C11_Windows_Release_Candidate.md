@@ -461,6 +461,52 @@ macOS-related warning about the app ID ending in `.app`. The internal
 package was intentionally unsigned. Review signing, SmartScreen and the
 intended public download path before publication.
 
+### Stage 2 — Schema 13 implementation decisions
+
+Schema 13 is the common active journal schema for macOS, Windows and
+Linux. All three share the schema 4–12 upgrade steps, SQLite copy, content
+proofs and independent source retention. macOS retains its existing
+publication order and Linux uses the same publication path with its native
+sync barriers. Windows retains its local NTFS constraints and uses its
+verified generation selection protocol. The selected journal is the source
+when a selection exists. A schema-4 Restore generation must complete its
+existing verification and acknowledgement before its schema upgrade.
+
+Windows Restore accepts backup format 5/schema 4 and format 14/schema 13.
+Linux verification initially covers local filesystems in the existing
+Fedora and Ubuntu environments. Full Linux Restore remains in Stage 4.
+Birds, eBird and Open Import retain their existing gates on Windows and
+Linux. Physical power-loss durability is outside the evidence from
+process-interruption tests.
+
+#### Protected recovery and rollback
+
+Quit all MNO processes. Keep the entire current journal directory, generation
+records, pre-upgrade backup and retained source files. For an interrupted
+operation, let the current application check those files through ordinary
+startup or its supported Recovery path before considering manual recovery.
+Keep a blocked directory intact for inspection.
+
+For Linux manual recovery, use the completed independent source at
+`backups/bird-schema-upgrade/<operation>/schema<N>.sqlite` under the journal
+root, or a separately verified compatible pre-upgrade backup. For a Windows
+generation upgrade, the same relative path is under the source generation.
+Identify the source by the operation, source schema and recorded checksum
+where available. On a working copy, open SQLite read-only and check that
+`PRAGMA user_version` matches the expected source schema and
+`PRAGMA integrity_check` returns `ok`. Put the copied source under
+the name `mno.sqlite` in a separate, otherwise empty journal directory. Use
+an isolated user account or the documented DEV profile mechanism to keep the
+original profile separate, and verify the journal in a compatible MNO version
+before use. If the retained copy is missing, incomplete or
+ambiguous, stop and preserve the evidence for review.
+
+To return to an older application version, use a backup or retained source
+whose schema that exact version supports. Verify it in isolation before using
+it as the journal. Keep the upgraded journal separately. There is no
+automatic schema downgrade, and edits made after the upgrade do not
+automatically carry over to the older copy.
+
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
 The original handoff identified the Linux desktop feasibility and packaging
