@@ -318,6 +318,146 @@ upgrades, uninstall with app-data deletion selected, and exhaustive
 crash and physical power-loss behavior remain outside acceptance.
 See the [current Windows installation guide](../MNO_Windows_Installation.md).
 
+## Windows 0.4.0 — Stage 1 closeout, 4 December 2026
+
+**Stage 1 — Basic Windows upgrade: PASS.** The project owner accepted both
+installation paths described below. This acceptance covers the core journal
+on Windows 11 x64 under the local standard-user account `MNO-Test`.
+
+### Initial package and blank window
+
+The original internal Windows 0.4.0 x64 package was built from
+`d9d02f8a71a41ce4324cd4b9426c139d0a7303cd`. The file was
+`My-Nature-Observations-0.4.0-windows-x64-internal-d9d02f8-setup.exe`
+(5,968,097 bytes, SHA-256
+`660BFC5086A1CA99F3BDE28BAB81C469CE4F0EF3359D89E8ED264D75E5634D0C`).
+After an upgrade from the official 0.1.0 Preview with application data
+retained, 0.4.0 opened a window with the app background but no visible UI.
+The symptom persisted after reopening. Journal condition remained
+unverified at that point.
+
+Paraglide reported a `PluginImportError` with `fetch failed` for the
+Inlang message-format plugin at the jsDelivr `@latest` URL. It still
+reported successful compilation and emitted an empty translation export
+index. Vite warned that `database_checking` was undefined and continued
+the build. The defective executable contained the generated module in
+which the first view called `(void 0)(...)` while rendering its journal
+status. That call throws before a database response is needed. A later
+probe with the same Node version reproduced `ENOTFOUND` in the
+network-restricted environment and returned HTTP 200 with network access.
+The original log did not capture the underlying network error code.
+
+### Build corrections and technical verification
+
+- Locked the message-format plugin to the local npm package at `4.6.0`
+  and retained Paraglide `2.27.0` and its SDK `4.0.3`. Language compilation
+  now replaces the generated output. Validation checks matching English
+  and Swedish keys, the generated function exports and both translations
+  of `database_checking`. The shared build requires compilation,
+  validation and `svelte-check` before Vite.
+- Added LF checkout rules for `app/src/` and `app/tests/`, preserving the
+  byte-for-byte rule for checksum-pinned license evidence. Updated the
+  release-version test to use `\r?\n` between the package name and version
+  in `Cargo.lock`.
+- In the disposable Windows checkout with the system's
+  `core.autocrlf=true`, all 176 frontend files covered by the rules had LF,
+  `Cargo.lock` retained CRLF and all 42 license evidence files matched their
+  Git blobs byte for byte. `npm ci`, language validation and the frontend
+  build passed. The full frontend suite passed in one run with **726 passed
+  and 0 failed**.
+- [PR #39](https://github.com/MyNatureObservations/my-nature-observations/pull/39)
+  contained the three fixes in separate commits. The
+  [PR CI run](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/47309101181)
+  passed for head `c37245618d23cfdd8af94a5f1f5dece09aae7f2e`.
+  The merge commit and corrected build source are
+  `bb733da0ae417b58924ac4b65b0fdaa21ff1464a`.
+
+### Corrected internal package
+
+| Item | Verified value |
+| --- | --- |
+| File | `My-Nature-Observations-0.4.0-windows-x64-internal-bb733da-setup.exe` |
+| Size | 6,017,147 bytes |
+| SHA-256 | `544951E31CD4C8E3932B73AB2058361F6F1923BF2017A9E19A29F67A03F491B4` |
+| Embedded identity | My Nature Observations `0.4.0`, app ID `org.mynatureobservations.app` |
+| Installer and target | Unsigned NSIS, `currentUser`, `x86_64-pc-windows-msvc` |
+| Build host | Windows 11 Home 26H2, build `26300.9974`, x64 |
+| Toolchain | Node.js `26.12.1` x64, npm `11.20.0`, Rust and Cargo `1.99.1`, Visual Studio Build Tools 2026 `18.11.3`, MSVC v143 `14.43.34808`, Windows SDK `10.0.26100.0`, Tauri CLI `2.12.2`, `cargo-about 0.9.3` |
+| Local evidence | `app/src-tauri/target/mno-bb733da-nsis-build.log` and `app/src-tauri/target/windows-internal/` |
+| Shared test copy | `C:\Users\Public\Documents\MNO-Upgrade-Test`; its SHA-256 matched the original |
+
+Commands from `app`, in Command Prompt initialized with
+`vcvarsall.bat x64 -vcvars_ver=14.43` and
+`RUSTUP_TOOLCHAIN=1.99.1-x86_64-pc-windows-msvc`:
+
+```bat
+npm.cmd ci
+npm.cmd run tauri build -- --ci --no-sign --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.windows-test.conf.json -- --locked
+```
+
+The build validated 877 translation functions. `svelte-check` reported
+zero errors and warnings. Vite, Tauri and NSIS completed without
+`IMPORT_IS_UNDEFINED` warnings. Checks against the executable extracted
+with 7-Zip `26.05` verified the x64 PE machine, product version and name,
+the expected NSIS executable patch, the installer license and the
+packaged third-party notices. All 112 frontend files and all 40 index
+references were present in the executable. The packaged initial view
+calls the generated `database_checking` function with both locales
+available. The earlier installer and build log were retained with their
+original checksums. The corrected package remains internal.
+
+### Owner-reported manual acceptance
+
+Both tests below were performed by the project owner on **4 December 2026**
+on **Windows 11 x64**, as the local standard user **`MNO-Test`**. These
+results are manual observations, separate from the CI, build and package
+checks above.
+
+**Test A — PASS.** The owner reinstalled the corrected 0.4.0 over the
+defective 0.4.0 with application data retained. The app opened normally.
+Journal text, title, date, photo, caption, saved place and place register
+were preserved. Editing and saving worked, the changes persisted after
+restart, and the owner created a backup after the test.
+
+**Test B — PASS.** The owner isolated Test A's app data by renaming it,
+uninstalled the app and installed the
+[official 0.1.0 Preview](https://github.com/MyNatureObservations/my-nature-observations/releases/tag/v0.1.0-windows-preview).
+The clean install opened an empty journal. The owner created the synthetic
+entry `C11 – Windows Upgrade Test B` with a photo, caption and the saved
+place `C11 – Testplats B`. Saving and reopening in 0.1.0 worked, and the
+owner created a backup before upgrading directly to the corrected 0.4.0
+using the recommended installer flow, with application-data deletion
+left unchecked. The app opened normally. Journal text, title, date, photo,
+image placement, caption, saved place and place register were preserved.
+Editing and saving in 0.4.0 worked, and the changes persisted after restart.
+
+### Remaining Windows work
+
+The goal is functional parity with macOS 0.4.0.
+
+| Stage | Status and scope |
+| --- | --- |
+| 1 — Basic Windows upgrade | **PASS.** Same-version replacement and the direct upgrade from the published 0.1.0 Preview passed the core-journal checks above. |
+| 2 — Protected schema upgrade | Adapt and verify the protected Windows transition from schema 4 to 13. Keep the bird module disabled throughout this stage. |
+| 3 — Bird module and eBird | Adapt the platform gates and verify the existing functionality on Windows. The module remains optional and off by default. |
+| 4 — Full Windows version | Adapt Open Import, verify the remaining features, review security and packaging, and prepare the public release. |
+
+The bird module and Open Import are intentionally unavailable in this
+Windows build, as expected under the existing platform gates. The
+bird module is gated by target platform as well as schema readiness and
+user activation. Open Import has its own macOS platform gate. Stage 1
+acceptance covers the existing Windows schema 4 path. Reuse existing
+storage, migration, archive and UI logic where possible, prefer
+platform-independent changes that can also support future Linux work,
+and keep each stage proportionate to its scope.
+
+Carry forward the release review of npm's three reported vulnerabilities
+(one low, one moderate and one high), Vite's large-chunk warning, the 28
+Rust warnings including an unreachable statement, and Tauri's
+macOS-related warning about the app ID ending in `.app`. The internal
+package was intentionally unsigned. Review signing, SmartScreen and the
+intended public download path before publication.
+
 ## Linux handoff
 
 Next phase: **desktop feasibility and packaging assessment**. Start
