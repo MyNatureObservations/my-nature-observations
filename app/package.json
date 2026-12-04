@@ -6,13 +6,14 @@
   "scripts": {
     "test": "node --test tests/bird-explorer.test.mjs tests/observation-navigation-calendar.test.mjs tests/photo-gallery.test.mjs tests/bird-photo.test.mjs tests/bird-paste.test.mjs tests/ebird-preview.test.mjs tests/bird-module.test.mjs tests/bird-observations.test.mjs tests/environment.test.mjs tests/journal-image-view.test.mjs tests/journal-photographs.test.mjs tests/journal-image.test.mjs tests/import-ui.test.mjs tests/journal-autosave.test.mjs tests/journal-data.test.mjs tests/journal-empty.test.mjs tests/journal-navigation-links.test.mjs tests/journal-reading.test.mjs tests/manual-backup.test.mjs tests/open-export-ui.test.mjs tests/restore-document-schema.test.mjs tests/restore-ui.test.mjs tests/journal-search.test.mjs tests/journal-history.test.mjs tests/weather-ui.test.mjs tests/place-ui.test.mjs tests/weather-default-place.test.mjs tests/map-panel.test.mjs tests/weather-history.test.mjs tests/weather-new-entry.test.mjs tests/notices.test.mjs tests/settings-about.test.mjs tests/journal-editor-accessibility.test.mjs tests/text-contrast.test.mjs tests/application-zoom.test.mjs",
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "npm run i18n:compile && npm run check && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "node scripts/tauri.mjs",
-    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy localStorage preferredLanguage baseLocale",
+    "i18n:compile": "node scripts/compile-i18n.mjs && npm run i18n:validate",
+    "i18n:validate": "node scripts/validate-i18n.mjs",
     "notices:generate": "node scripts/notices/generate.mjs",
     "notices:validate": "node scripts/notices/validate.mjs"
   },
@@ -26,6 +27,8 @@
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
+    "@inlang/plugin-message-format": "4.6.0",
+    "@inlang/sdk": "4.0.3",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
