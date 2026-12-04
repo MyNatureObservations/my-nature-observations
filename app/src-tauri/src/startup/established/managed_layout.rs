@@ -51,7 +51,7 @@ fn canonical_entry(root: &Path, name: &str) -> io::Result<bool> {
     Ok(found)
 }
 
-fn open_single_file(path: &Path, sharing: u32, writable: bool) -> io::Result<File> {
+pub(super) fn open_single_file(path: &Path, sharing: u32, writable: bool) -> io::Result<File> {
     let file = OpenOptions::new()
         .read(true)
         .write(writable)

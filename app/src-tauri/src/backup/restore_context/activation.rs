@@ -10,6 +10,7 @@ use crate::backup::{
     pre_restore::durability::{self, SyncPoint},
 };
 use crate::database_state::recovery_session::RecoverySession;
+#[cfg(test)]
 use rusqlite::ffi;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -1232,61 +1233,28 @@ fn inspect(session: &RecoverySession<'_, '_>) -> Outcome<Observed> {
     )
 }
 pub(super) fn copy(source: &Connection, target: &mut Connection, flag: &AtomicBool) -> Outcome<()> {
-    struct Backup(*mut ffi::sqlite3_backup);
-    impl Drop for Backup {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                std::process::abort();
+    super::sqlite_copy::copy(
+        source,
+        target,
+        |name| {
+            if name == "before-copy-step" {
+                cancel(flag)?;
             }
-        }
-    }
-    let raw = unsafe {
-        ffi::sqlite3_backup_init(
-            target.handle(),
-            c"main".as_ptr(),
-            source.handle(),
-            c"main".as_ptr(),
-        )
-    };
-    if raw.is_null() {
-        return Err(Error::Sqlite(rusqlite::Error::SqliteFailure(
-            ffi::Error::new(unsafe { ffi::sqlite3_errcode(target.handle()) }),
-            None,
-        )));
-    }
-    let mut handle = Backup(raw);
-    let result = loop {
-        if let Err(e) = cancel(flag).and_then(|_| point("before-copy-step")) {
-            break Err(e);
-        }
-        let rc = unsafe { ffi::sqlite3_backup_step(handle.0, 1) };
-        #[cfg(test)]
-        let rc = tests::step(rc);
-        if rc == ffi::SQLITE_DONE {
-            break Ok(());
-        }
-        if rc != ffi::SQLITE_OK {
-            break Err(Error::Sqlite(rusqlite::Error::SqliteFailure(
-                ffi::Error::new(rc),
-                None,
-            )));
-        }
-        if let Err(e) = point("copy-step") {
-            break Err(e);
-        }
-    };
-    let rc = unsafe { ffi::sqlite3_backup_finish(handle.0) };
-    handle.0 = std::ptr::null_mut();
-    #[cfg(test)]
-    let rc = tests::finish(rc);
-    if rc != ffi::SQLITE_OK {
-        return Err(Error::Sqlite(rusqlite::Error::SqliteFailure(
-            ffi::Error::new(rc),
-            None,
-        )));
-    }
-    result
+            point(name)
+        },
+        |rc| {
+            #[cfg(test)]
+            let rc = tests::step(rc);
+            rc
+        },
+        |rc| {
+            #[cfg(test)]
+            let rc = tests::finish(rc);
+            rc
+        },
+    )
 }
+
 #[cfg(test)]
 mod tests;
 

@@ -197,6 +197,20 @@ fn opened_file(path: &Path) -> io::Result<File> {
     }
     Ok(file)
 }
+pub(crate) fn pin_upgrade_directory(path: &Path) -> io::Result<File> {
+    let directory = directory_handle(path)?;
+    require_ntfs(path, &directory)?;
+    Ok(directory)
+}
+
+pub(crate) fn sync_upgrade_file(path: &Path) -> io::Result<()> {
+    flush(&opened_file(path)?)
+}
+
+pub(crate) fn pin_upgrade_file(path: &Path) -> io::Result<File> {
+    managed_layout::open_single_file(path, 1, false)
+}
+
 fn flush(file: &File) -> io::Result<()> {
     fault(Fault::FileFlush)?;
     file.sync_all()

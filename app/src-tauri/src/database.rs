@@ -55,9 +55,6 @@ pub(crate) fn initialize_database(path: &Path) -> Result<(), String> {
         return Err("database_schema_upgrade_required".into());
     }
     if matches!(version, 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13) {
-        #[cfg(not(target_os = "macos"))]
-        return Err("database_schema_platform_unsupported".into());
-        #[cfg(target_os = "macos")]
         {
             (if version == 13 {
                 crate::storage_content::verify_v14(
@@ -107,6 +104,10 @@ pub(crate) fn initialize_database(path: &Path) -> Result<(), String> {
             })
             .map_err(|e| format!("database_content_validation_failed: {e:?}"))?;
             connection.close().map_err(|(_, e)| e.to_string())?;
+            // Windows syncs the selected database and directory at publication.
+            #[cfg(windows)]
+            return Ok(());
+            #[cfg(not(windows))]
             return crate::backup::restore_context::bird_upgrade::confirm(path);
         }
     }

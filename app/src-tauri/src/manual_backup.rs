@@ -326,7 +326,7 @@ mod startup_gate_tests {
     }
 }
 
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(all(test, any(target_os = "macos", target_os = "linux", windows)))]
 mod established_startup_tests {
     use super::*;
     #[test]
@@ -348,11 +348,7 @@ mod established_startup_tests {
         let manifest = backup::verify_backup(&destination).unwrap();
         assert_eq!(
             (manifest.format_version, manifest.database_schema_version),
-            if cfg!(target_os = "macos") {
-                (14, 13)
-            } else {
-                (5, 4)
-            }
+            (14, 13)
         );
         assert_eq!(
             Connection::open(&path)

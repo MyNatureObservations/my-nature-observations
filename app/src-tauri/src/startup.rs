@@ -385,9 +385,16 @@ fn checkpoint(
     Ok(artifacts::unexpected_root(root, None).map_err(failure)? || present)
 }
 pub(crate) fn begin(root: &Path) -> Result<StartupOutcome, String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     return begin_bird_upgrade(root);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    return begin_windows_upgrade(root);
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    begin_without_upgrade(root)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn begin_without_upgrade(root: &Path) -> Result<StartupOutcome, String> {
     begin_with(
         root,
         |path| fs::symlink_metadata(path),
@@ -404,9 +411,50 @@ pub(crate) fn begin(root: &Path) -> Result<StartupOutcome, String> {
         },
     )
 }
-// The shared macOS initializer runs only after begin_with has acquired the
+#[cfg(windows)]
+fn begin_windows_upgrade(root: &Path) -> Result<StartupOutcome, String> {
+    use established::windows::managed_layout;
+
+    let outcome = begin_without_upgrade(root)?;
+    let StartupOutcome::Ready(mut ready) = outcome else {
+        return Ok(outcome);
+    };
+    #[cfg(test)]
+    if migration_probe::has_initializer() {
+        return Ok(StartupOutcome::Ready(ready));
+    }
+
+    let mut published = false;
+    crate::backup::restore_context::bird_upgrade::initialize_windows(&ready.path, |candidate| {
+        let lease = ready.lease()?;
+        ready.ensure_current()?;
+        managed_layout::publish_restore(lease, &ready.path, &candidate, || ()).map_err(failure)?;
+        published = true;
+        Ok(())
+    })?;
+    if !published {
+        return Ok(StartupOutcome::Ready(ready));
+    }
+
+    let lease = ready.lock.take().ok_or("database_startup_blocked")?;
+    match managed_layout::resolve(&lease) {
+        Ok(Some(admitted)) => Ok(StartupOutcome::Ready(StartupReady {
+            path: admitted.path,
+            database_pin: Some(admitted.database),
+            _generation_directories: Some(admitted.directories),
+            lock: Some(lease),
+        })),
+        Ok(None) => Err("database_startup_blocked".into()),
+        Err(reason) => Ok(StartupOutcome::Recovery(RecoveryGate {
+            lease,
+            reason: reason.code().to_owned(),
+        })),
+    }
+}
+
+// The shared Unix initializer runs only after begin_with has acquired the
 // directory lease and rejected unfinished Recovery, unsafe paths and sidecars.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn begin_bird_upgrade(root: &Path) -> Result<StartupOutcome, String> {
     begin_with(
         root,

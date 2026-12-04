@@ -32,13 +32,10 @@ fn normal_first_startup_initializes_and_holds_lock_until_state_drops() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        if cfg!(target_os = "macos") { 13 } else { 4 }
+        13
     );
-    #[cfg(target_os = "macos")]
     crate::storage_content::verify_v14(&mut db, &std::sync::atomic::AtomicBool::new(false))
         .unwrap();
-    #[cfg(not(target_os = "macos"))]
-    crate::storage_content::verify_v5(&mut db, &std::sync::atomic::AtomicBool::new(false)).unwrap();
     db.close().unwrap();
     assert!(DirectoryLease::acquire(&root).is_err());
     drop(state);
@@ -56,9 +53,6 @@ fn existing_journal_data_is_preserved() {
     assert!(!established::read(dir.path()).unwrap());
     let state = DatabaseState::default();
     state.initialize_startup(dir.path()).unwrap();
-    #[cfg(not(target_os = "macos"))]
-    assert_eq!(fs::read(&path).unwrap(), before);
-    #[cfg(target_os = "macos")]
     {
         let attempts = dir.path().join("backups/bird-schema-upgrade");
         let copies: Vec<_> = fs::read_dir(attempts)
@@ -621,7 +615,6 @@ fn valid_existing_schema_is_read_only_with_or_without_initialization_marker() {
         let dir = TempDir::new().unwrap();
         let path = database::expected_database_path(dir.path());
         database::create_current_database(&path).unwrap();
-        #[cfg(target_os = "macos")]
         crate::backup::restore_context::bird_upgrade::initialize_ebird(&path).unwrap();
         if marked {
             established::publish(dir.path()).unwrap();

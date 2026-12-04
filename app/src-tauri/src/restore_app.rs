@@ -445,13 +445,20 @@ fn windows_restore_requires_an_unchanged_archive_and_quit_waits_for_publication(
     let invalid = parent.path().join("invalid.mno-backup");
     std::fs::write(&invalid, b"invalid archive").unwrap();
     let original_database = std::fs::read(&database).unwrap();
+    let head = root.join("generation-selection.json");
+    let original_selection = std::fs::read(&head).unwrap();
+    let generations = root.join("generations");
+    let generation_count = std::fs::read_dir(&generations).unwrap().count();
     assert!(matches!(
         validate_selection(&state, invalid),
         Err(Error::InvalidBackup)
     ));
     assert_eq!(std::fs::read(&database).unwrap(), original_database);
     let choice = validate_selection(&state, archive.clone()).unwrap();
-    assert!(!root.join("generations").exists());
+    assert_eq!(
+        std::fs::read_dir(&generations).unwrap().count(),
+        generation_count
+    );
     assert_eq!(
         request_quit(&state, &shared, || panic!("Ready quit")),
         Err(Error::Changed)
@@ -462,10 +469,13 @@ fn windows_restore_requires_an_unchanged_archive_and_quit_waits_for_publication(
         activate_selection(&state, choice),
         Err(Error::InvalidBackup)
     );
-    assert!(!root.join("generations").exists());
+    assert_eq!(
+        std::fs::read_dir(&generations).unwrap().count(),
+        generation_count
+    );
     assert_eq!(state.windows_restore_outcome(), None);
     assert_eq!(std::fs::read(&database).unwrap(), original_database);
-    assert!(!root.join("generation-selection.json").exists());
+    assert_eq!(std::fs::read(head).unwrap(), original_selection);
     {
         let active = state.ready_database_path().unwrap();
         let _permit = state.operation(None).unwrap();
@@ -509,7 +519,7 @@ fn blocked_windows_confirmation_consumes_token_and_rejects_changed_archive() {
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("app");
     let ready = DatabaseState::default();
-    let database = ready.initialize_startup(&root).unwrap();
+    let database = ready.initialize_schema4_startup(&root).unwrap();
     let archive = parent.path().join("backup.mno-backup");
     let db = rusqlite::Connection::open(&database).unwrap();
     create_backup(&db, &archive, BackupKind::Manual).unwrap();

@@ -1010,7 +1010,11 @@ mod digest_lock_tests {
 }
 
 #[cfg(windows)]
-pub(crate) struct WindowsCandidate(ClosedPreparedRestore);
+pub(crate) struct WindowsCandidate {
+    file: File,
+    digest: String,
+    _staging: Option<private::PrivateDir>,
+}
 
 #[cfg(windows)]
 pub(crate) fn prepare_windows_backup(
@@ -1039,29 +1043,47 @@ pub(crate) fn prepare_windows_backup(
     file.rewind().map_err(io_error)?;
     let prepared = prepare_open_file(file, Arc::new(AtomicBool::new(false)))?;
     let manifest = prepared.manifest();
-    if manifest.format_version != 5
-        || manifest.database_schema_version != crate::database::SCHEMA_VERSION
-    {
+    if !matches!(
+        (manifest.format_version, manifest.database_schema_version),
+        (5, 4) | (14, 13)
+    ) {
         return Err(PrepareError::IncompatibleSchema);
     }
     let closed = prepared
         .try_close()
         .map_err(|_| PrepareError::InvalidDatabase)?;
-    Ok((WindowsCandidate(closed), hash))
+    Ok((
+        WindowsCandidate {
+            file: closed._file,
+            digest: closed._manifest.database_sha256,
+            _staging: Some(closed._staging),
+        },
+        hash,
+    ))
 }
 
 #[cfg(windows)]
 impl WindowsCandidate {
+    pub(crate) fn from_upgrade(path: &Path) -> io::Result<Self> {
+        let file = crate::startup::established::windows::pin_upgrade_file(path)?;
+        let digest = handle_digest(&file)?;
+        Ok(Self {
+            file,
+            digest,
+            _staging: None,
+        })
+    }
+
     pub(crate) fn create_directory(path: &Path) -> io::Result<()> {
         private::create_retained_directory(path)
     }
     pub(crate) fn digest(&self) -> &str {
-        &self.0._manifest.database_sha256
+        &self.digest
     }
     pub(crate) fn copy_to(&self, path: &Path) -> io::Result<File> {
         use std::io::Seek;
         let mut output = private::create_file(path)?;
-        let mut input = &self.0._file;
+        let mut input = &self.file;
         input.rewind()?;
         io::copy(&mut input, &mut output)?;
         output.sync_all()?;
