@@ -1,2 +1,5 @@
 # Preserve checksum-pinned upstream legal evidence byte-for-byte.
 app/licensing/evidence/* -text -whitespace
+
+app/src/** text=auto eol=lf
+app/tests/** text=auto eol=lf
