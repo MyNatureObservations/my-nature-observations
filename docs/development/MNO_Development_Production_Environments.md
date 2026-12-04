@@ -5,6 +5,20 @@
 > They may be inaccessible to public readers. Technical content and recorded test
 > results are retained; no matching public issues or commits are implied.
 
+## Cross-platform development principle
+
+MNO is a cross-platform application. Use a shared implementation for macOS,
+Windows and Linux by default. Keep database schemas, migrations, data formats
+and application functionality common across all three platforms. Use
+platform-specific code only when a concrete technical requirement justifies
+it, and keep that code scoped to the requirement.
+
+Consider all three platforms during planning, implementation, code review
+and testing. Preserve existing macOS functionality and data protection when
+extending Windows and Linux support, and include macOS in relevant regression
+tests. Reuse working code where practical and keep changes proportionate to
+the problem. Avoid abstractions and rewrites without a demonstrated need.
+
 ## Start and build
 
 From `app/`:

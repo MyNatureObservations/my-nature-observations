@@ -431,25 +431,28 @@ left unchecked. The app opened normally. Journal text, title, date, photo,
 image placement, caption, saved place and place register were preserved.
 Editing and saving in 0.4.0 worked, and the changes persisted after restart.
 
-### Remaining Windows work
+### Remaining work on Windows and Linux
 
-The goal is functional parity with macOS 0.4.0.
+The goal is functional parity with macOS 0.4.0. Stages 2–4 now cover
+Windows and Linux in parallel. Preserve macOS functionality and data
+protection, and include macOS in relevant regression tests at every
+remaining stage. Follow the
+[cross-platform development principle](MNO_Development_Production_Environments.md#cross-platform-development-principle).
 
 | Stage | Status and scope |
 | --- | --- |
 | 1 — Basic Windows upgrade | **PASS.** Same-version replacement and the direct upgrade from the published 0.1.0 Preview passed the core-journal checks above. |
-| 2 — Protected schema upgrade | Adapt and verify the protected Windows transition from schema 4 to 13. Keep the bird module disabled throughout this stage. |
-| 3 — Bird module and eBird | Adapt the platform gates and verify the existing functionality on Windows. The module remains optional and off by default. |
-| 4 — Full Windows version | Adapt Open Import, verify the remaining features, review security and packaging, and prepare the public release. |
+| 2 — Shared protected schema upgrade | Adapt and verify the shared protected transition from schema 4 to 13 on Windows and Linux. Keep the bird module disabled on both platforms throughout this stage. |
+| 3 — Bird module and eBird | Adapt the platform gates and verify the existing bird and eBird functionality on Windows and Linux. The module remains optional and off by default. |
+| 4 — Full functional parity and release preparation | Adapt Open Import for Windows and Linux, verify the remaining features against macOS 0.4.0, review security and packaging, and prepare public releases for both platforms. |
 
 The bird module and Open Import are intentionally unavailable in this
 Windows build, as expected under the existing platform gates. The
 bird module is gated by target platform as well as schema readiness and
 user activation. Open Import has its own macOS platform gate. Stage 1
 acceptance covers the existing Windows schema 4 path. Reuse existing
-storage, migration, archive and UI logic where possible, prefer
-platform-independent changes that can also support future Linux work,
-and keep each stage proportionate to its scope.
+storage, migration, archive and UI logic where possible, and keep each
+stage proportionate to its scope.
 
 Carry forward the release review of npm's three reported vulnerabilities
 (one low, one moderate and one high), Vite's large-chunk warning, the 28
@@ -458,10 +461,12 @@ macOS-related warning about the app ID ending in `.app`. The internal
 package was intentionally unsigned. Review signing, SmartScreen and the
 intended public download path before publication.
 
-## Linux handoff
+## Historical Linux handoff from the Windows 0.1.0 Preview
 
-Next phase: **desktop feasibility and packaging assessment**. Start
-by mapping the production platform gates and the Linux application-data
+The original handoff identified the Linux desktop feasibility and packaging
+assessment below. Carry these checks into the shared stages above.
+
+Start by mapping the production platform gates and the Linux application-data
 path, then compare that inventory with Ubuntu CI coverage. Identify
 which actions are usable and which are restricted across Backup,
 Export, Restore and Recovery, including path handling and isolation
