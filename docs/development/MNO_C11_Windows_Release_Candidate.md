@@ -507,6 +507,84 @@ it as the journal. Keep the upgraded journal separately. There is no
 automatic schema downgrade, and edits made after the upgrade do not
 automatically carry over to the older copy.
 
+### Stage 2D — Fedora automated verification, 8 December 2026 — PASS
+
+Fedora Linux 45 KDE Plasma x86_64 exposed a compiler-probe compatibility
+failure with Rust and Cargo 1.100.0. Cargo moved intermediate artifacts into
+per-build-unit directories. The journal-content test had searched beside its
+test executable for dependency `.rlib` files, selecting among candidates by
+modification time. It failed before reaching its compiler assertions.
+
+[PR #41](https://github.com/MyNatureObservations/my-nature-observations/pull/41)
+migrated twelve test files to a shared test-only helper. The helper uses
+`cargo check --locked --message-format=json` with a temporary manifest and
+a copy of the project lockfile, leaving direct and transitive artifact
+selection to Cargo. Each case has a unique probe source and Cargo target
+identity to prevent reuse of a previous result. The actual API extracts,
+stubs, positive controls, negative cases and platform gates were preserved.
+All 235 negative cases now require the expected diagnostic and a primary
+span at the intended operation in the correct probe file. Review also
+added an explicit test for the right diagnostic at the wrong operation,
+checked and documented manifest projection preconditions, and documented
+that inherited rustc path remapping can prevent verification of probe file
+identity. Production behavior, permanent manifests, lockfiles, external
+dependencies and CI configuration were unchanged.
+
+The initial PR run found one Windows-only failure in the synthetic manifest
+test. Windows had already passed the real manifest projection used by the
+journal and diagnostic probes. The test converted LF to CRLF directly on an
+embedded manifest that could already contain CRLF, producing CRCRLF. The
+correction normalizes the synthetic input to LF first and derives CRLF from
+that version. Both projections are compared with the projection of the
+original embedded manifest. The projection implementation was unchanged.
+
+#### Verification evidence
+
+- Local Fedora with isolated synthetic fixtures on writable Btrfs passed
+  all four targeted C11 schema-13 cases, 726 frontend tests and 35 selected
+  Rust integration tests. The full revised library suite passed with
+  495 passed, 0 failed and 2 intentionally ignored. The final CRLF-only
+  correction passed the targeted helper and journal tests, including the
+  manifest test with separately embedded LF and CRLF originals. The
+  applicable locked all-targets, Rust formatting and diff checks passed.
+- The [final ordinary PR CI run](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48125686281)
+  passed all four ordinary jobs. Windows passed the manifest projection,
+  journal and diagnostic tests. All twelve macOS-gated compiler test
+  functions passed in their native CI job. The shared frontend job passed
+  726 tests with zero failures or skips. The macOS arm64 package and
+  offline notices checks passed. The three manual Windows jobs were
+  skipped by their workflow conditions.
+
+| CI platform | Rust library passed / failed / ignored | Selected integration passed / failed / ignored | Library suite |
+| --- | ---: | ---: | ---: |
+| macOS | 1077 / 0 / 2 | 45 / 0 / 0 | 441.54 s |
+| Windows 2022 | 412 / 0 / 2 | 37 / 0 / 0 | 142.49 s |
+| Ubuntu 24.04 | 495 / 0 / 2 | 35 / 0 / 0 | 32.70 s |
+
+The initial implementation was committed as
+[`3d65810`](https://github.com/MyNatureObservations/my-nature-observations/commit/3d658106d916259d6e29dea543a1858fbbc16045).
+The CRLF correction and final CI head were
+[`16158a7`](https://github.com/MyNatureObservations/my-nature-observations/commit/16158a7eb3176784edc9bf90a14bc3dc47497a0f).
+PR #41 was merged in
+[`4cba633`](https://github.com/MyNatureObservations/my-nature-observations/commit/4cba633233926b3eb55f926bedc4c8abd942f865).
+
+| macOS CI run | Rust library suite | Whole Tests and checks job |
+| --- | ---: | ---: |
+| [PR #40](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/47359145596) | 258.95 s | 7:14 |
+| [PR #41, first run](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48118016416) | 490.29 s | 11:55 |
+| [PR #41, final run](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48125686281) | 441.54 s | 10:56 |
+
+The final library suite took 182.59 s longer than PR #40. The job
+finished within its 30-minute limit and showed no resource failure.
+The logs do not isolate the cost of each probe. A separate follow-up can
+measure whether sharing a compatible dependency cache across probes
+reduces repeated cold builds while keeping probe sources and Cargo
+targets isolated. This work introduced no further cache optimization.
+
+Fedora automated verification is complete. Stage 2 remains open for manual
+Fedora KDE acceptance using an internal x86_64 RPM and synthetic journal,
+Ubuntu verification, and macOS regression verification.
+
 ### Stage 2E — Windows manual acceptance, 8 December 2026 — PASS
 
 The owner completed manual acceptance on Windows 11 x64 under the local
