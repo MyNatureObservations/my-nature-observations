@@ -362,7 +362,6 @@ fn handoff_startup_competitors_are_busy_at_every_stable_transfer_boundary() {
 }
 #[test]
 fn handoff_compiler_enforces_consumption_origins_and_lifetimes() {
-    use std::process::Command;
     let source = include_str!("handoff.rs");
     let methods = source
         .split("// Consuming handoff entry methods.")
@@ -403,94 +402,74 @@ fn handoff_compiler_enforces_consumption_origins_and_lifetimes() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let serde = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let p = dir.path().join("probe.rs");
-        fs::write(&p, format!("{common}\n{probe}")).unwrap();
-        Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args(["--edition=2024", "--crate-type=lib"])
-            .arg(p)
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--out-dir")
-            .arg(dir.path())
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn valid(s:&api::State){let mut m=api::maintenance(s);let h=api::disk(&m).into_running_handoff(&m).unwrap();api::exclusive(&mut m);drop(h);}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (probe, reason) in [
-        ("fn fake(){let _=api::RunningHandoff;}", "private"),
-        ("fn clone(h:api::RunningHandoff<'_>){h.clone();}", "E0599"),
+    positive.assert_success();
+    for (probe, reason, operation) in [
+        (
+            "fn fake(){let _=api::RunningHandoff;}",
+            "private",
+            "api::RunningHandoff",
+        ),
+        (
+            "fn clone(h:api::RunningHandoff<'_>){h.clone();}",
+            "E0599",
+            "h.clone()",
+        ),
         (
             "fn twice(d:api::DiskRecoveryCompleted<'_,'_>,m:&api::Maintenance<'_>){let _=d.into_running_handoff(m);let _=d.into_running_handoff(m);}",
             "E0382",
+            ";let _=d.into_running_handoff(m)",
         ),
         (
             "fn origin(h:api::StartupHandoff<'_>)->api::RunningHandoff<'_>{h}",
             "E0308",
+            "{h}",
         ),
         (
             "fn escape<'s>(h:api::RunningHandoff<'s>)->api::RunningHandoff<'static>{h}",
             "lifetime may not live long enough",
+            "{h}",
         ),
         (
             "fn borrowed(s:&api::State){let mut m=api::maintenance(s);let d=api::disk(&m);api::exclusive(&mut m);drop(d);}",
             "E0502",
+            "&mut m",
         ),
         (
             "fn premature(f:api::FinalFilesVerified<'_,'_>,m:&api::Maintenance<'_>){f.into_running_handoff(m);}",
             "E0599",
+            "f.into_running_handoff(m)",
         ),
         (
             "fn premature(q:api::QRemovalPrepared<'_,'_>){q.into_startup_handoff();}",
             "E0599",
+            "q.into_startup_handoff()",
         ),
         (
             "fn premature(q:api::QUnlinked<'_,'_>){q.into_startup_handoff();}",
             "E0599",
+            "q.into_startup_handoff()",
         ),
         (
             "fn twice(h:api::RunningHandoff<'_>){drop(h);drop(h);}",
             "E0382",
+            ";drop(h)",
         ),
         (
             "fn bound<T:serde::de::DeserializeOwned>(){} fn serde(){bound::<api::StartupHandoff<'static>>();}",
             "E0277",
+            "bound::<api::StartupHandoff",
         ),
         (
             "fn bound<T:serde::Serialize>(){} fn serde(){bound::<api::RunningHandoff<'static>>();}",
             "E0277",
+            "bound::<api::RunningHandoff",
         ),
     ] {
-        let result = compile(probe);
-        let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            !result.status.success() && stderr.contains(reason),
-            "{probe}: {stderr}"
-        );
+        compile(probe).assert_error(reason, operation);
     }
 }

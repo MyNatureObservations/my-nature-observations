@@ -261,6 +261,8 @@ pub fn run() {
 
 // Isolated database evolution experiment; absent from non-test builds.
 #[cfg(test)]
+mod compiler_probe;
+#[cfg(test)]
 #[path = "database/schema_v1.rs"]
 mod schema_v1;
 

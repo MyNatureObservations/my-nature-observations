@@ -374,123 +374,95 @@ fn compiler_checks_consumption_private_construction_and_guard_lifetimes() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let serde = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let path = dir.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg(path)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn running<'a, 's>(r:ResourcesClosed<'a, 's>,c:ContextConnectionsClosed<'a, 's>){let _=r.combine_context(c);} fn startup(r:ResourcesClosed<'_, '_>){let _=r.confirm_startup();}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (probe, diagnostic) in [
+    positive.assert_success();
+    for (probe, diagnostic, operation) in [
         (
             "fn consume(_:AllConnectionsClosed<'_, '_>){} fn twice_proof(p:AllConnectionsClosed<'_, '_>){consume(p);consume(p);}",
             "E0382",
+            ";consume(p)",
         ),
         (
             "fn twice<'a, 's>(r:ResourcesClosed<'a, 's>,c:ContextConnectionsClosed<'a, 's>){let _=r.combine_context(c);let _=r.confirm_startup();}",
             "E0382",
+            "r.confirm_startup()",
         ),
         (
             "fn twice_context<'a, 's>(a:ResourcesClosed<'a, 's>,b:ResourcesClosed<'a, 's>,c:ContextConnectionsClosed<'a, 's>){let _=a.combine_context(c);let _=b.combine_context(c);}",
             "E0382",
+            "b.combine_context(c)",
         ),
         (
             "fn clone(p:AllConnectionsClosed<'_, '_>){let _=p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "fn copy<'a, 's>(){fn copy<T:Copy>(){} copy::<AllConnectionsClosed<'a, 's>>();}",
             "E0277",
+            "copy::<AllConnectionsClosed",
         ),
         (
             "fn deserialize<'a, 's>(){fn de<T:serde::de::DeserializeOwned>(){} de::<AllConnectionsClosed<'a, 's>>();}",
             "E0277",
+            "de::<AllConnectionsClosed",
         ),
         (
             "fn serialize(p:AllConnectionsClosed<'_, '_>){fn ser<T:serde::Serialize>(_:T){} ser(p);}",
             "E0277",
+            "ser(p)",
         ),
         (
             "fn fake()->AllConnectionsClosed<'static, 'static>{AllConnectionsClosed{}}",
             "private",
+            "AllConnectionsClosed{}",
         ),
         (
             "fn boolean(r:ResourcesClosed<'_, '_>){let _=r.combine_context(true);}",
             "E0308",
+            "r.combine_context(true)",
         ),
         (
             "fn bypass(r:ResourcesClosed<'_, '_>){let _=r.confirm_startup(None::<()>);}",
             "E0061",
+            "r.confirm_startup(None::<()>)",
         ),
         (
             "fn sql(p:AllConnectionsClosed<'_, '_>){let _=p.connection();}",
             "E0599",
+            "p.connection()",
         ),
         (
             "fn ready(p:AllConnectionsClosed<'_, '_>){p.unlock();}",
             "E0599",
+            "p.unlock()",
         ),
         (
             "fn failure<'a,'s>(e:AllCloseFailure<'a, 's>)->AllConnectionsClosed<'a, 's>{e.into()}",
             "E0277",
+            "e.into()",
         ),
         (
             "fn escape(owner:&())->AllConnectionsClosed<'static, 'static>{api::resources(owner).confirm_startup().unwrap()}",
             "lifetime may not live long enough",
+            "api::resources(owner).confirm_startup().unwrap()",
         ),
         (
             "fn drop_owner(){let owner=Box::new(());let p=api::resources(&owner).confirm_startup().unwrap();drop(owner);drop(p);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn drop_error_owner(){let owner=Box::new(());let p=api::resources(&owner).confirm_startup().err().unwrap();drop(owner);drop(p);}",
             "E0505",
+            "drop(owner)",
         ),
     ] {
-        let output = compile(probe);
-        let errors = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            !output.status.success() && errors.contains(diagnostic),
-            "{probe}: {errors}"
-        );
+        compile(probe).assert_error(diagnostic, operation);
     }
 }
 

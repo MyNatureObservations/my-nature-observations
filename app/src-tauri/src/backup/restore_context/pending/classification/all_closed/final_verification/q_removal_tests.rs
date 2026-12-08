@@ -472,91 +472,70 @@ fn q_removal_compiler_requires_private_consuming_capabilities_and_borrowed_guard
     "#
     );
     let temp = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let serde = fs::read_dir(deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let path = temp.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args(["--edition=2024", "--crate-type=lib"])
-            .arg(&path)
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg("-L")
-            .arg(format!("dependency={}", serde.parent().unwrap().display()))
-            .arg("--out-dir")
-            .arg(temp.path())
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(temp.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn valid(m:&(),s:&()){let p=api::final_proof(m,s).prepare_q_removal().unwrap();let _=p.unlink_q().unwrap();}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (probe, reason) in [
+    positive.assert_success();
+    for (probe, reason, operation) in [
         (
             "fn fake()->api::q::QRemovalPrepared<'static,'static>{api::q::QRemovalPrepared{retained:None}}",
             "private",
+            "QRemovalPrepared{retained:None}",
         ),
         (
             "fn fake()->api::q::QUnlinked<'static,'static>{api::q::QUnlinked{retained:None}}",
             "private",
+            "QUnlinked{retained:None}",
         ),
         (
             "fn clone(p:api::q::QRemovalPrepared<'_,'_>){p.clone();}",
             "E0599",
+            "p.clone()",
         ),
-        ("fn clone(p:api::q::QUnlinked<'_,'_>){p.clone();}", "E0599"),
+        (
+            "fn clone(p:api::q::QUnlinked<'_,'_>){p.clone();}",
+            "E0599",
+            "p.clone()",
+        ),
         (
             "fn twice(p:api::q::QRemovalPrepared<'_,'_>){let _=p.unlink_q();let _=p.unlink_q();}",
             "E0382",
+            ";let _=p.unlink_q()",
         ),
         (
             "fn twice(p:api::q::QUnlinked<'_,'_>){drop(p);drop(p);}",
             "E0382",
+            ";drop(p)",
         ),
         (
             "fn bypass(f:api::q::QRemovalFailure<'_,'_>){f.unlink_q();}",
             "E0599",
+            "f.unlink_q()",
         ),
         (
             "fn escape<'a,'s>(p:api::q::QUnlinked<'a,'s>)->api::q::QUnlinked<'static,'static>{p}",
             "lifetime may not live long enough",
+            "{p}",
         ),
         (
             "fn serde<T:serde::Serialize>(){} fn fake(){serde::<api::q::QUnlinked<'static,'static>>();}",
             "E0277",
+            "serde::<api::q::QUnlinked",
         ),
         (
             "fn serde<T:serde::de::DeserializeOwned>(){} fn fake(){serde::<api::q::QRemovalPrepared<'static,'static>>();}",
             "E0277",
+            "serde::<api::q::QRemovalPrepared",
         ),
-        ("fn ready(p:api::q::QUnlinked<'_,'_>){p.ready();}", "E0599"),
+        (
+            "fn ready(p:api::q::QUnlinked<'_,'_>){p.ready();}",
+            "E0599",
+            "p.ready()",
+        ),
     ] {
-        let output = compile(probe);
-        let diagnostic = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            !output.status.success() && diagnostic.contains(reason),
-            "{probe}: {diagnostic}"
-        );
+        compile(probe).assert_error(reason, operation);
     }
 }
 

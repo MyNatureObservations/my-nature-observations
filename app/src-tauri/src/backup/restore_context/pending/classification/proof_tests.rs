@@ -3,7 +3,7 @@ use super::super::{classify, classify_session};
 use super::*;
 use crate::backup::restore_context::with_active;
 use crate::{backup::restore, database_state::DatabaseState};
-use std::{fs, path::Path, process::Command};
+use std::fs;
 const Q: &str = ".mno-restore-completion-v1.json";
 const P: &str = "recovery/pending-restore.json";
 fn receipt(f: &Fixture, outcome: &str) {
@@ -468,44 +468,8 @@ fn compiler_enforces_completion_capability_consumption_and_serde_boundaries() {
         fn finish(_proof:CompletionProof<'_, '_>) {{}}
     "#
     );
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let mut serde_files: Vec<_> = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .collect();
-    serde_files.sort();
-    let compile = |probe: &str, serde_path: &Path| {
-        let path = dir.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--extern")
-            .arg(format!("serde={}", serde_path.display()))
-            .arg(path)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = r#"
         fn publication(p:CompletionProof<'_, '_>){let _=p.publish_receipt();}
         fn cleanup(d:classification::result::ReceiptDurable<'_, '_>){let _=d.remove_pending();}
@@ -517,245 +481,295 @@ fn compiler_enforces_completion_capability_consumption_and_serde_boundaries() {
         fn intended(owner:&()){let proof=prepare(classification::verified(owner)).unwrap();finish(proof);}
         fn rejected(owner:&()){if let Err(e)=prepare(classification::verified(owner)){let _=e.reason();let _=e.into_assessment();}}
     "#;
-    // Build caches may contain several feature/profile variants. Select one by
-    // a positive real-serde compile, never by accepting a failed negative probe.
-    let serde = serde_files
-        .into_iter()
-        .find(|path| compile(positive, path).status.success())
-        .expect("positive proof and real serde controls must compile");
-    for (probe, code) in [
+    compile(positive).assert_success();
+    for (probe, code, operation) in [
         (
             "fn twice(d:classification::result::RecoveryDirectoryRemoved<'_, '_>){let _=d.close_resources();let _=d.close_resources();}",
             "E0382",
+            ";let _=d.close_resources()",
         ),
         (
             "fn clone_closed(d:classification::result::ResourcesClosed<'_, '_>){let _=d.clone();}",
             "E0599",
+            "d.clone()",
         ),
         (
             "fn clone_failed(d:classification::result::ResourceCloseFailure<'_, '_>){let _=d.clone();}",
             "E0599",
+            "d.clone()",
         ),
         (
             "fn copy<T:Copy>(){}fn fake(){copy::<classification::result::ResourcesClosed<'static, 'static>>();}",
             "E0277",
+            "copy::<classification::result::ResourcesClosed",
         ),
         (
             "fn copy<T:Copy>(){}fn fake(){copy::<classification::result::ResourceCloseFailure<'static, 'static>>();}",
             "E0277",
+            "copy::<classification::result::ResourceCloseFailure",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::ResourcesClosed<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::ResourcesClosed",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::ResourceCloseFailure<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::ResourceCloseFailure",
         ),
         (
             "fn forge(){let _:classification::result::ResourcesClosed<'_, '_>=true.into();}",
             "E0277",
+            "true.into()",
         ),
         (
             "fn forge(e:classification::result::ResourceCloseFailure<'_, '_>){let _:classification::result::ResourcesClosed<'_, '_>=e.into();}",
             "E0277",
+            "e.into()",
         ),
         (
             "fn forge(p:classification::result::ResourceCloseProgress){let _:classification::result::ResourcesClosed<'_, '_>=p.into();}",
             "E0277",
+            "p.into()",
         ),
         (
             "fn forge(){let _=classification::result::ResourcesClosed{closed:panic!()};}",
             "E0451",
+            "ResourcesClosed{closed:panic!()}",
         ),
         (
             "fn forge(){let _=classification::result::ResourceCloseFailure{retained:panic!(),error:classification::result::ResourceCloseError::Unsupported,progress:classification::result::ResourceCloseProgress::Unchanged};}",
             "E0451",
+            "ResourceCloseFailure{retained:panic!(),error:classification::result::ResourceCloseError::Unsupported,progress:classification::result::ResourceCloseProgress::Unchanged}",
         ),
         (
             "fn escape(owner:&())->classification::result::ResourcesClosed<'static, 'static>{classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap().close_resources().unwrap()}",
             "lifetime may not live long enough",
+            "classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap().close_resources().unwrap()",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let _d=classification::verified(&owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap().close_resources().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn early_error_drop(){let owner=Box::new(());let _e=classification::verified(&owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap().close_resources().err().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn sql(d:classification::result::ResourcesClosed<'_, '_>){let _=d.connection();}",
             "E0599",
+            "d.connection()",
         ),
         (
             "fn mutate_owner(){let mut owner=();let p=classification::verified(&owner).into_completion_proof().unwrap();let _exclusive=&mut owner;finish(p);}",
             "E0502",
+            "&mut owner",
         ),
         (
             "fn forge(x:Status){let _:CompletionProof<'_, '_>=x.into();}",
             "E0277",
+            "x.into()",
         ),
         (
             "fn forge(x:bool){let _:CompletionProof<'_, '_>=x.into();}",
             "E0277",
+            "x.into()",
         ),
         (
             "struct Fingerprint;fn forge(x:Fingerprint){let _:CompletionProof<'_, '_>=x.into();}",
             "E0277",
+            "x.into()",
         ),
         (
             "struct Metadata;fn forge(x:Metadata){let _:CompletionProof<'_, '_>=x.into();}",
             "E0277",
+            "x.into()",
         ),
         (
             "fn forge(a:Assessment<'_, '_>){let _=CompletionProof{assessment:a};}",
             "E0451",
+            "CompletionProof{assessment:a}",
         ),
-        ("fn forge(){let _=CompletionProof::new(true);}", "E0599"),
+        (
+            "fn forge(){let _=CompletionProof::new(true);}",
+            "E0599",
+            "CompletionProof::new(true)",
+        ),
         (
             "fn fake(p:classification::result::CleanupProgress){let _:classification::result::RecoveryDirectoryRemoved<'_, '_>=p.into();}",
             "E0277",
+            "p.into()",
         ),
         (
             "fn bypass(e:classification::result::ReceiptFailure<'_, '_>){let _:classification::result::RecoveryDirectoryRemoved<'_, '_>=e.into();}",
             "E0277",
+            "e.into()",
         ),
         (
             "fn early_error_drop(){let owner=Box::new(());let _e=classification::verified(&owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().err().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn fake(d:classification::result::ReceiptDurable<'_, '_>){let _=classification::result::CleanupFailure{receipt:d,error:panic!(),progress:classification::result::CleanupProgress::Unchanged};}",
             "E0451",
+            "CleanupFailure{receipt:d,error:panic!(),progress:classification::result::CleanupProgress::Unchanged}",
         ),
         (
             "fn duplicate(e:classification::result::CleanupFailure<'_, '_>){let _=e.clone();}",
             "E0599",
+            "e.clone()",
         ),
         (
             "fn twice(d:classification::result::ReceiptDurable<'_, '_>){let _=d.remove_pending();let _=d.remove_pending();}",
             "E0382",
+            ";let _=d.remove_pending()",
         ),
         (
             "fn fake(d:classification::result::ReceiptDurable<'_, '_>){let _=classification::result::RecoveryDirectoryRemoved{receipt:d};}",
             "E0451",
+            "RecoveryDirectoryRemoved{receipt:d}",
         ),
         (
             "fn fake(){let _:classification::result::RecoveryDirectoryRemoved<'_, '_>=true.into();}",
             "E0277",
+            "true.into()",
         ),
         (
             "fn duplicate(d:classification::result::RecoveryDirectoryRemoved<'_, '_>){let _=d.clone();}",
             "E0599",
+            "d.clone()",
         ),
         (
             "fn copy<T:Copy>(){}fn fake(){copy::<classification::result::RecoveryDirectoryRemoved<'static, 'static>>();}",
             "E0277",
+            "copy::<classification::result::RecoveryDirectoryRemoved",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::RecoveryDirectoryRemoved<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::RecoveryDirectoryRemoved",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::CleanupFailure<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::CleanupFailure",
         ),
         (
             "fn bypass(e:classification::result::CleanupFailure<'_, '_>){let _:classification::result::RecoveryDirectoryRemoved<'_, '_>=e.into();}",
             "E0277",
+            "e.into()",
         ),
         (
             "fn escape(owner:&())->classification::result::RecoveryDirectoryRemoved<'static, 'static>{classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap()}",
             "lifetime may not live long enough",
+            "classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap()",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let _d=classification::verified(&owner).into_completion_proof().unwrap().publish_receipt().unwrap().remove_pending().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn duplicate(p:CompletionProof<'_, '_>){let d=p.publish_receipt().unwrap();let _=d.clone();}",
             "E0599",
+            "d.clone()",
         ),
         (
             "fn twice(p:CompletionProof<'_, '_>){let _=p.publish_receipt();let _=p.publish_receipt();}",
             "E0382",
+            ";let _=p.publish_receipt()",
         ),
         (
             "fn forge(p:CompletionProof<'_, '_>){let _=classification::result::ReceiptDurable{proof:Box::new(p)};}",
             "E0451",
+            "ReceiptDurable{proof:Box::new(p)}",
         ),
         (
             "fn fake(){let _:classification::result::ReceiptDurable<'_, '_>=true.into();}",
             "E0277",
+            "true.into()",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::ReceiptDurable<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::ReceiptDurable",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn fake(){decode::<classification::result::ReceiptFailure<'static, 'static>>();}",
             "E0277",
+            "decode::<classification::result::ReceiptFailure",
         ),
         (
             "fn copy<T:Copy>(){}fn fake(){copy::<classification::result::ReceiptDurable<'static, 'static>>();}",
             "E0277",
+            "copy::<classification::result::ReceiptDurable",
         ),
         (
             "fn duplicate(e:classification::result::ReceiptFailure<'_, '_>){let _=e.clone();}",
             "E0599",
+            "e.clone()",
         ),
         (
             "fn escape(owner:&())->classification::result::ReceiptDurable<'static, 'static>{classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap()}",
             "lifetime may not live long enough",
+            "classification::verified(owner).into_completion_proof().unwrap().publish_receipt().unwrap()",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let _d=classification::verified(&owner).into_completion_proof().unwrap().publish_receipt().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn duplicate(p:CompletionProof<'_, '_>){let _=p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "fn copy<T:Copy>(){}fn forge(){copy::<CompletionProof<'static, 'static>>();}",
             "E0277",
+            "copy::<CompletionProof",
         ),
         (
             "fn decode<T:serde::de::DeserializeOwned>(){}fn forge(){decode::<CompletionProof<'static, 'static>>();}",
             "E0277",
+            "decode::<CompletionProof",
         ),
         (
             "fn encode<T:serde::Serialize>(){}fn forge(){encode::<CompletionProof<'static, 'static>>();}",
             "E0277",
+            "encode::<CompletionProof",
         ),
         (
             "fn twice(p:CompletionProof<'_, '_>){finish(p);finish(p);}",
             "E0382",
+            ";finish(p)",
         ),
         (
             "fn twice(a:Assessment<'_, '_>){let _=a.into_completion_proof();let _=a.into_completion_proof();}",
             "E0382",
+            ";let _=a.into_completion_proof()",
         ),
         (
             "fn escape(owner:&())->CompletionProof<'static, 'static>{classification::verified(owner).into_completion_proof().unwrap()}",
             "lifetime may not live long enough",
+            "classification::verified(owner).into_completion_proof().unwrap()",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let _p=classification::verified(&owner).into_completion_proof().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn early_error_drop(){let owner=Box::new(());let _e=classification::verified(&owner).into_completion_proof().err().unwrap();drop(owner);}",
             "E0505",
+            "drop(owner)",
         ),
     ] {
-        let out = compile(probe, &serde);
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            !out.status.success() && stderr.contains(code),
-            "expected {code}: {stderr}"
-        );
+        compile(probe).assert_error(code, operation);
     }
 }
 

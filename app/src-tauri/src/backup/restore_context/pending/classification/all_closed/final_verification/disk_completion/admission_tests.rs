@@ -490,7 +490,6 @@ fn running_admission_queued_autosave_checks_old_generation_after_guard_release()
 }
 #[test]
 fn running_admission_compiler_requires_consumed_running_handoff() {
-    use std::process::Command;
     let source = include_str!("../../../../../../../database_state.rs");
     let start = source.find("    pub(crate) fn resume_verified(").unwrap();
     let mut depth = 0;
@@ -534,78 +533,54 @@ fn running_admission_compiler_requires_consumed_running_handoff() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let serde = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let path = dir.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args(["--edition=2024", "--crate-type=lib"])
-            .arg(path)
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--out-dir")
-            .arg(dir.path())
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn valid<'s>(m:&mut api::Maintenance<'s>,h:api::RunningHandoff<'s>){m.resume_verified(h).unwrap();}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (probe, reason) in [
+    positive.assert_success();
+    for (probe, reason, operation) in [
         (
             "fn wrong<'s>(m:&mut api::Maintenance<'s>,h:api::StartupHandoff<'s>){m.resume_verified(h);}",
             "E0308",
+            "m.resume_verified(h)",
         ),
         (
             "fn wrong(m:&mut api::Maintenance<'_>){m.resume_verified(true);}",
             "E0308",
+            "m.resume_verified(true)",
         ),
         (
             "fn wrong<'s>(m:&mut api::Maintenance<'s>,h:api::DiskRecoveryCompleted<'s>){m.resume_verified(h);}",
             "E0308",
+            "m.resume_verified(h)",
         ),
         (
             "fn twice<'s>(m:&mut api::Maintenance<'s>,h:api::RunningHandoff<'s>){m.resume_verified(h);m.resume_verified(h);}",
             "E0382",
+            ";m.resume_verified(h)",
         ),
-        ("fn clone(h:api::RunningHandoff<'_>){h.clone();}", "E0599"),
-        ("fn fake(){let _=api::RunningHandoff;}", "private"),
+        (
+            "fn clone(h:api::RunningHandoff<'_>){h.clone();}",
+            "E0599",
+            "h.clone()",
+        ),
+        (
+            "fn fake(){let _=api::RunningHandoff;}",
+            "private",
+            "api::RunningHandoff",
+        ),
         (
             "fn escape<'s>(h:api::RunningHandoff<'s>)->api::RunningHandoff<'static>{h}",
             "lifetime may not live long enough",
+            "{h}",
         ),
         (
             "fn bound<T:serde::de::DeserializeOwned>(){} fn fake(){bound::<api::RunningHandoff<'static>>();}",
             "E0277",
+            "bound::<api::RunningHandoff",
         ),
     ] {
-        let result = compile(probe);
-        let err = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            !result.status.success() && err.contains(reason),
-            "{probe}: {err}"
-        );
+        compile(probe).assert_error(reason, operation);
     }
 }

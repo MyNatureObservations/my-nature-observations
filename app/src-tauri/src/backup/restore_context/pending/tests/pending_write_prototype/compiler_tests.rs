@@ -86,43 +86,8 @@ use owner::{{RestoreContext,DatabaseState,Maintenance,PreparedRestore}};
 use owner::prototype::PendingWrite;
 "#
     );
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let uuid = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libuuid-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let source = dir.path().join("probe.rs");
-        fs::write(&source, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new("rustc")
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--extern")
-            .arg(format!("uuid={}", uuid.display()))
-            .arg(source)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         r#"
 fn consume<'m,'s>(c:RestoreContext<'m,'s>)->PendingWrite<'m,'s>{owner::prepare(c)}
@@ -131,59 +96,57 @@ fn scoped(app:&owner::tauri::AppHandle,c:PreparedRestore){
 }
 "#,
     );
-    assert!(
-        positive.status.success(),
-        "positive probe: {}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (name, probe, reason) in [
+    positive.assert_success();
+    for (name, probe, reason, operation) in [
         (
             "reuse context",
             "fn bad(c:RestoreContext<'_,'_>){let _p=owner::prepare(c);drop(c);}",
             "E0382",
+            "drop(c)",
         ),
         (
             "reuse owner",
             "fn bad(p:PendingWrite<'_,'_>){drop(p);drop(p);}",
             "E0382",
+            ";drop(p)",
         ),
         (
             "clone owner",
             "fn bad(p:PendingWrite<'_,'_>){let _=p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "free construction",
             "fn bad(){let _=PendingWrite{retained:None};}",
             "E0451",
+            "PendingWrite{retained:None}",
         ),
         (
             "callback escape",
             "fn bad<'m,'s>(a:&owner::tauri::AppHandle,c:PreparedRestore)->PendingWrite<'m,'s>{owner::with_restore_context(a,c,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|c|Ok(owner::prepare(c))).unwrap()}",
             "lifetime may not live long enough",
+            "Ok(owner::prepare(c))",
         ),
         (
             "extend state",
             "fn bad<'m,'s>(p:PendingWrite<'m,'s>)->PendingWrite<'m,'static>{p}",
             "lifetime may not live long enough",
+            "{p}",
         ),
         (
             "extend maintenance",
             "fn bad<'m,'s>(p:PendingWrite<'m,'s>)->PendingWrite<'static,'s>{p}",
             "lifetime may not live long enough",
+            "{p}",
         ),
         (
             "flag is not proof",
             "fn bad(){let _=owner::prepare(true);}",
             "E0308",
+            "owner::prepare(true)",
         ),
     ] {
-        let output = compile(probe);
-        let diagnostic = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{name} unexpectedly accepted");
-        assert!(
-            diagnostic.contains(reason),
-            "{name}: expected {reason}: {diagnostic}"
-        );
+        compile(probe).assert_named_error(name, reason, operation);
     }
 }
