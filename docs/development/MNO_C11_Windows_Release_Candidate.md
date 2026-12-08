@@ -507,6 +507,76 @@ it as the journal. Keep the upgraded journal separately. There is no
 automatic schema downgrade, and edits made after the upgrade do not
 automatically carry over to the older copy.
 
+### Stage 2E — Windows manual acceptance, 8 December 2026 — PASS
+
+The owner completed manual acceptance on Windows 11 x64 under the local
+standard account `MNO-Test`, using the synthetic schema-4 journal from
+Stage 1, Test B. The results and technical evidence below are based on
+the owner's observations and reported PowerShell output.
+
+| Item | Accepted value |
+| --- | --- |
+| Application | MNO 0.4.0 |
+| Build commit | `de8f0276e3d3bd0d4cab3f5b7de2681315361cd7` |
+| Internal installer | `My-Nature-Observations-0.4.0-windows-x64-internal-de8f027-setup.exe` |
+| Installer SHA-256 | `5AB1623D72EAC8B5DFC0235D2B46C90C6075B53347DEEA05A997096451F4916D` |
+
+#### Acceptance checklist
+
+All 16 checks passed. The owner reported no deviations or blockers.
+
+1. Build and verify the internal installer.
+2. Check the existing synthetic journal.
+3. Confirm schema 4 and create a backup before upgrade.
+4. Install over the previous internal Windows 0.4.0.
+5. Complete the protected upgrade from schema 4 to 13.
+6. Confirm preservation of existing journal data.
+7. Verify the selected generation and independent protected source copy.
+8. Edit journal text.
+9. Edit photograph size, placement and caption, the saved place and weather.
+10. Restart and confirm the edits persist.
+11. Verify the database and generation selection after editing and restart.
+12. Create a backup from schema 13.
+13. Create an Open Export from schema 13.
+14. Restore a schema-4 backup and complete the protected upgrade.
+15. Restore a schema-13 backup without another migration.
+16. Complete final Windows acceptance and confirm the feature gates below.
+
+#### Reported technical evidence
+
+| Database or state | Generation or migration operation | SHA-256 |
+| --- | --- | --- |
+| Original schema-4 database and independent protected source copy | Migration `2a866dc7-d7e2-495c-bc8a-e061ffe506e3` | `635D607AB4533994281C22C63B6221BB77B6F3194BDEA7B0EB73A08CA19FECE7` |
+| First schema-13 generation at publication | `6a781814-3c14-4418-96e6-7fdb8230d709` | `30BA0EB6435B23F55D10E18ED0005337EFB6493C84729E6F4C88AE7ABBC49DB5` |
+| First schema-13 generation after editing and restart | `6a781814-3c14-4418-96e6-7fdb8230d709` | `1447496B4E76DCF3A912FA1FA3DBC46C05A221EDA9C4A815FA8A527A3BFE1C30` |
+| Restored schema-4 database and its byte-identical protected source copy | `f9dfc924-a234-4380-bf8b-9fee623b701c` | `3ED07FD7599A12EBBB40434F88B356876B2B96D97054D401380D5760F39F1375` |
+| Schema-13 generation published after schema-4 Restore | `dc8f69e1-f77a-42fc-b6f0-e75148937b09` | `30BA0EB6435B23F55D10E18ED0005337EFB6493C84729E6F4C88AE7ABBC49DB5` |
+| New generation published by schema-13 Restore | `08221b9b-3656-441b-9f47-9faf4c30e8ef` | `2A22BE0EF5950061AC85BDFDBC1252523FAA820081DD2B05D6ECFD850C4C4A6E` |
+
+The original schema-4 database and its independent copy retained their
+pre-upgrade SHA-256 throughout the test. The first schema-13 selection
+remained unchanged after editing and restart, with no new migration.
+
+Schema-4 Restore triggered migration
+`e7e904f0-a59e-4659-a018-c2a89ee85a8f`. Earlier generations and protected
+source copies remained unchanged. After schema-13 Restore, the selection
+pointed to the newly published generation in phase `admitted` with a
+matching `candidate_sha256`. No additional migration ran, and all eight
+prior SQLite files retained their checksums.
+
+#### Scope and remaining work
+
+The Birds module, eBird import and Open Import were confirmed to remain
+intentionally unavailable on Windows in this stage. Only synthetic data
+was used. Physical power loss was outside the test scope. The previously
+recorded build warnings and dependency vulnerabilities remain public
+release review items. The accepted installer remains internal.
+
+Windows manual acceptance is complete. Stage 2 remains open. Continue
+with Fedora KDE, then Ubuntu and macOS, following the shared cross-platform
+implementation strategy and keeping the work proportional to the
+verification needs of each platform.
+
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
 The original handoff identified the Linux desktop feasibility and packaging
