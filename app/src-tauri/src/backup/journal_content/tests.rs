@@ -464,28 +464,6 @@ fn compiler_rejects_sql_access_and_snapshot_replacement() {
         dir.path().join("journal_content/copy_handle.rs"),
     )
     .unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let mut externs = Vec::new();
-    for name in ["rusqlite", "sha2", "serde"] {
-        let prefix = format!("lib{name}-");
-        let file = std::fs::read_dir(&deps)
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .filter(|p| {
-                p.file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .starts_with(&prefix)
-                    && p.extension().is_some_and(|e| e == "rlib")
-            })
-            .max_by_key(|p| std::fs::metadata(p).unwrap().modified().unwrap())
-            .unwrap();
-        externs.push(format!("{name}={}", file.display()));
-    }
     let common = r#"
 mod restore {
     use rusqlite::Connection;
@@ -504,64 +482,36 @@ mod isolated_copy {
 }
 mod journal_content;
 "#;
-    let compile = |probe: &str| {
-        let source = dir.path().join("probe.rs");
-        std::fs::write(&source, format!("{common}\n{probe}")).unwrap();
-        let mut compiler =
-            std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
-        compiler
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--cfg",
-                "test",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()));
-        for value in &externs {
-            compiler.arg("--extern").arg(value);
-        }
-        compiler
-            .arg(&source)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), true);
+    let compile = |probe: &str| compiler.compile(common, probe);
     // A positive control prevents missing dependencies or fixture errors from
     // masquerading as a successful compile-fail test.
     let baseline = compile(
         "fn allowed(s: &journal_content::VerifiedJournal<'_>, d: isolated_copy::CopyDestination<'_>) { let handle = s.start_copy(d).unwrap(); let _ = handle.step(); let _ = handle.finish(); }",
     );
-    assert!(
-        baseline.status.success(),
-        "{}",
-        String::from_utf8_lossy(&baseline.stderr)
-    );
-    for (probe, diagnostic) in [
+    baseline.assert_success();
+    for (probe, diagnostic, operation) in [
         (
             "fn forbidden(s: &journal_content::VerifiedJournal<'_>) { s.copy_source().unwrap().execute_batch(\"COMMIT; BEGIN\").unwrap(); }",
             "E0599",
+            "s.copy_source()",
         ),
         (
             "fn forbidden(s: &journal_content::VerifiedJournal<'_>) { s.database.execute_batch(\"COMMIT; BEGIN\").unwrap(); }",
             "E0616",
+            "s.database",
         ),
         (
             "fn forbidden(s: &journal_content::VerifiedJournal<'_>, d: isolated_copy::CopyDestination<'_>) { let h=s.start_copy(d).unwrap(); h.execute_batch(\"COMMIT; BEGIN\").unwrap(); }",
             "E0599",
+            "h.execute_batch",
         ),
         (
             "fn forbidden(d: &mut rusqlite::Connection) { let s=journal_content::VerifiedJournal::verify(d,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))).unwrap(); d.execute_batch(\"COMMIT; BEGIN\").unwrap(); let _=journal_content::fingerprint(&s); }",
             "E0502",
+            "d.execute_batch",
         ),
     ] {
-        let result = compile(probe);
-        assert!(!result.status.success());
-        let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(stderr.contains(diagnostic), "{stderr}");
+        compile(probe).assert_error(diagnostic, operation);
     }
 }

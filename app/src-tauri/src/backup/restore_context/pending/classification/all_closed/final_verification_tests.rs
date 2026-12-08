@@ -344,115 +344,85 @@ fn compiler_enforces_private_consuming_final_capabilities_and_lifetimes() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let serde = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let path = dir.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg(path)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn valid<'a, 's>(all:AllConnectionsClosed<'a, 's>){match all.verify_final(){Ok(proof)=>drop(proof),Err(failure)=>drop(failure)}}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
-    for (probe, reason) in [
+    positive.assert_success();
+    for (probe, reason, operation) in [
         (
             "fn fake()->FinalFilesVerified<'static, 'static>{FinalFilesVerified{}}",
             "private",
+            "FinalFilesVerified{}",
         ),
         (
             "fn fake()->FinalVerificationFailure<'static, 'static>{FinalVerificationFailure{}}",
             "private",
+            "FinalVerificationFailure{}",
         ),
         (
             "fn clone(p:FinalFilesVerified<'_, '_>){p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "fn clone(p:FinalVerificationFailure<'_, '_>){p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "fn copy<'a, 's>(){fn bound<T:Copy>(){} bound::<FinalFilesVerified<'a, 's>>();}",
             "E0277",
+            "bound::<FinalFilesVerified",
         ),
         (
             "fn serde<'a, 's>(){fn bound<T:serde::de::DeserializeOwned>(){} bound::<FinalFilesVerified<'a, 's>>();}",
             "E0277",
+            "bound::<FinalFilesVerified",
         ),
         (
             "fn twice(a:AllConnectionsClosed<'_, '_>){let _=a.verify_final();let _=a.verify_final();}",
             "E0382",
+            ";let _=a.verify_final()",
         ),
         (
             "fn consume(_:FinalFilesVerified<'_, '_>){} fn twice(p:FinalFilesVerified<'_, '_>){consume(p);consume(p);}",
             "E0382",
+            ";consume(p)",
         ),
         (
             "fn escape(owner:&())->FinalFilesVerified<'static, 'static>{api::closed(owner).verify_final().unwrap()}",
             "lifetime may not live long enough",
+            "api::closed(owner).verify_final().unwrap()",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let p=api::closed(&owner).verify_final().unwrap();drop(owner);drop(p);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn early_drop(){let owner=Box::new(());let p=api::closed(&owner).verify_final().err().unwrap();drop(owner);drop(p);}",
             "E0505",
+            "drop(owner)",
         ),
         (
             "fn bypass<'a,'s>(e:FinalVerificationFailure<'a, 's>)->FinalFilesVerified<'a, 's>{e.into()}",
             "E0277",
+            "e.into()",
         ),
         (
             "fn ready(p:FinalFilesVerified<'_, '_>){p.unlock();}",
             "E0599",
+            "p.unlock()",
         ),
         (
             "fn remove(p:FinalFilesVerified<'_, '_>){p.remove_receipt();}",
             "E0599",
+            "p.remove_receipt()",
         ),
     ] {
-        let result = compile(probe);
-        let errors = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            !result.status.success() && errors.contains(reason),
-            "{probe}: {errors}"
-        );
+        compile(probe).assert_error(reason, operation);
     }
 }
 

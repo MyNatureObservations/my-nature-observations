@@ -654,97 +654,70 @@ fn disk_completion_compiler_enforces_private_consuming_closed_capability() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let serde = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libserde-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let path = dir.path().join("probe.rs");
-        fs::write(&path, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
-            .args(["--edition=2024", "--crate-type=lib"])
-            .arg(&path)
-            .arg("--extern")
-            .arg(format!("serde={}", serde.display()))
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--out-dir")
-            .arg(dir.path())
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let valid = compile(
         "fn valid(a:&(),s:&()){let done=api::unlinked(a,s).complete_disk().unwrap();drop(done);}",
     );
-    assert!(
-        valid.status.success(),
-        "{}",
-        String::from_utf8_lossy(&valid.stderr)
-    );
-    for (probe, reason) in [
+    valid.assert_success();
+    for (probe, reason, operation) in [
         (
             "fn fake(q:api::QUnlinked<'static,'static>)->api::disk::DiskRecoveryCompleted<'static,'static>{api::disk::DiskRecoveryCompleted{unlinked:Some(q)}}",
             "private",
+            "DiskRecoveryCompleted{unlinked:Some(q)}",
         ),
         (
             "fn clone(p:api::disk::DiskRecoveryCompleted<'_,'_>){p.clone();}",
             "E0599",
+            "p.clone()",
         ),
         (
             "fn twice(p:api::QUnlinked<'_,'_>){let _=p.complete_disk();let _=p.complete_disk();}",
             "E0382",
+            ";let _=p.complete_disk()",
         ),
         (
             "fn twice(p:api::disk::DiskRecoveryCompleted<'_,'_>){drop(p);drop(p);}",
             "E0382",
+            ";drop(p)",
         ),
         (
             "fn fake(p:api::disk::DiskCompletionFailure<'_,'_>){p.complete_disk();}",
             "E0599",
+            "p.complete_disk()",
         ),
         (
             "fn escape<'a,'s>(p:api::disk::DiskRecoveryCompleted<'a,'s>)->api::disk::DiskRecoveryCompleted<'static,'static>{p}",
             "lifetime may not live long enough",
+            "{p}",
         ),
         (
             "fn bound<T:serde::Serialize>(){} fn fake(){bound::<api::disk::DiskRecoveryCompleted<'static,'static>>();}",
             "E0277",
+            "bound::<api::disk::DiskRecoveryCompleted",
         ),
         (
             "fn bound<T:serde::de::DeserializeOwned>(){} fn fake(){bound::<api::disk::DiskRecoveryCompleted<'static,'static>>();}",
             "E0277",
+            "bound::<api::disk::DiskRecoveryCompleted",
         ),
         (
             "fn fake(p:api::disk::DiskRecoveryCompleted<'_,'_>){p.ready();}",
             "E0599",
+            "p.ready()",
         ),
         (
             "fn fake(p:api::disk::DiskRecoveryCompleted<'_,'_>){p.advance_generation();}",
             "E0599",
+            "p.advance_generation()",
         ),
         (
             "fn fake(p:api::disk::DiskRecoveryCompleted<'_,'_>){p.connection();}",
             "E0599",
+            "p.connection()",
         ),
     ] {
-        let result = compile(probe);
-        let error = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            !result.status.success() && error.contains(reason),
-            "{probe}: {error}"
-        );
+        compile(probe).assert_error(reason, operation);
     }
 }
 

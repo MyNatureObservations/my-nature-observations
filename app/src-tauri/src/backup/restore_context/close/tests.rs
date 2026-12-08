@@ -384,64 +384,12 @@ fn compiler_enforces_private_proof_consumption_and_borrowed_lifetimes() {
     "#
     );
     let dir = tempfile::TempDir::new().unwrap();
-    let deps = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let rlib = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("librusqlite-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let uuid_rlib = fs::read_dir(&deps)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("libuuid-")
-                && p.extension().is_some_and(|e| e == "rlib")
-        })
-        .unwrap();
-    let compile = |probe: &str| {
-        let input = dir.path().join("probe.rs");
-        fs::write(&input, format!("{common}\n{probe}")).unwrap();
-        std::process::Command::new("rustc")
-            .args([
-                "--edition=2024",
-                "--crate-type=lib",
-                "--emit=metadata",
-                "-A",
-                "warnings",
-            ])
-            .arg("-L")
-            .arg(format!("dependency={}", deps.display()))
-            .arg("--extern")
-            .arg(format!("rusqlite={}", rlib.display()))
-            .arg("--extern")
-            .arg(format!("uuid={}", uuid_rlib.display()))
-            .arg(input)
-            .arg("-o")
-            .arg(dir.path().join("probe.rmeta"))
-            .output()
-            .unwrap()
-    };
+    let compiler = crate::compiler_probe::CompilerProbe::new(dir.path(), false);
+    let compile = |probe: &str| compiler.compile(&common, probe);
     let positive = compile(
         "fn intended(c:RestoreContext<'_, '_>,s:&RecoverySession){let _=c.close_owned_connections(s);}",
     );
-    assert!(
-        positive.status.success(),
-        "{}",
-        String::from_utf8_lossy(&positive.stderr)
-    );
+    positive.assert_success();
     // Separate state lifetime is fixed outside the higher-ranked guard borrow.
     let split_callback = compile(
         r#"
@@ -455,67 +403,70 @@ fn compiler_enforces_private_proof_consumption_and_borrowed_lifetimes() {
         }
     "#,
     );
-    assert!(
-        split_callback.status.success(),
-        "{}",
-        String::from_utf8_lossy(&split_callback.stderr)
-    );
-    for (probe, expected) in [
+    split_callback.assert_success();
+    for (probe, expected, operation) in [
         (
             r#"fn state_only_public_escape(app:&backup::restore_context::tauri::AppHandle){let _=backup::restore_context::with_restore_context(app,backup::restore::PreparedRestore,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|context|Ok(backup::restore_context::project(context)));}"#,
             "lifetime may not live long enough",
+            "Ok(backup::restore_context::project(context))",
         ),
         (
             r#"fn state_only_outlives_owner(){let result;{let state=();result=backup::restore_context::with_active(&state,std::path::Path::new("unused"),backup::restore::PreparedRestore,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|context|Ok(backup::restore_context::project(context))).unwrap();}let _=result.0;}"#,
             "E0597",
+            "&state",
         ),
         (
             r#"fn public_escape(app:&backup::restore_context::tauri::AppHandle){let _=backup::restore_context::with_restore_context(app,backup::restore::PreparedRestore,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|context|Ok(context));}"#,
             "lifetime may not live long enough",
+            "Ok(context)",
         ),
         (
             "fn callback_escape(state:&()){let _=backup::restore_context::with_active(state,std::path::Path::new(\"unused\"),backup::restore::PreparedRestore,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|context|Ok(context));}",
             "lifetime may not live long enough",
+            "Ok(context)",
         ),
         (
             "fn callback_error(state:&(),session:&RecoverySession){let _=backup::restore_context::with_active(state,std::path::Path::new(\"unused\"),backup::restore::PreparedRestore,std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),|context|Ok(context.close_owned_connections(session).err().unwrap()));}",
             "lifetime may not live long enough",
+            "Ok(context.close_owned_connections(session).err().unwrap())",
         ),
         (
             "fn missing(c:RestoreContext<'_, '_>){let _=c.close_owned_connections();}",
             "E0061",
+            "c.close_owned_connections()",
         ),
         (
             "fn ended(c:RestoreContext<'_, '_>,s:RecoverySession){drop(s);let _=c.close_owned_connections(&s);}",
             "E0382",
+            "c.close_owned_connections(&s)",
         ),
         (
             "fn twice(c:RestoreContext<'_, '_>,s:&RecoverySession){let _=c.close_owned_connections(s);let _=c.close_owned_connections(s);}",
             "E0382",
+            ";let _=c.close_owned_connections(s)",
         ),
         (
             "fn borrowed(mut c:RestoreContext<'_, '_>,s:&RecoverySession){let a=c.authorize();let _=c.close_owned_connections(s);drop(a);}",
             "E0505",
+            "c.close_owned_connections(s)",
         ),
         (
             "fn clone(c:ContextConnectionsClosed<'_, '_>){let _=c.clone();}",
             "E0599",
+            "c.clone()",
         ),
         (
             "fn escape(c:RestoreContext<'_, '_>,s:&RecoverySession)->ContextConnectionsClosed<'static, 'static>{c.close_owned_connections(s).unwrap()}",
             "lifetime may not live long enough",
+            "c.close_owned_connections(s).unwrap()",
         ),
         (
             "fn fabricate()->ContextConnectionsClosed<'static, 'static>{ContextConnectionsClosed{}}",
             "private",
+            "ContextConnectionsClosed{}",
         ),
     ] {
-        let negative = compile(probe);
-        let errors = String::from_utf8_lossy(&negative.stderr);
-        assert!(
-            !negative.status.success() && errors.contains(expected),
-            "{probe}: {errors}"
-        );
+        compile(probe).assert_error(expected, operation);
     }
 }
 
