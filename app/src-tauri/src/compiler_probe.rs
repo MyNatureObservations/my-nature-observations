@@ -327,10 +327,10 @@ fn compiler_probe_validates_results_and_diagnostic_locations() {
 #[test]
 fn compiler_probe_manifest_projection_checks_its_input() {
     let projected = project_manifest(MANIFEST).unwrap();
-    assert_eq!(
-        project_manifest(&MANIFEST.replace('\n', "\r\n")).unwrap(),
-        projected
-    );
+    let lf = MANIFEST.replace("\r\n", "\n");
+    let crlf = lf.replace('\n', "\r\n");
+    assert_eq!(project_manifest(&lf).unwrap(), projected);
+    assert_eq!(project_manifest(&crlf).unwrap(), projected);
     assert!(projected.contains("build = false\nautobins = false"));
     assert!(projected.contains("[target.'cfg(any())'.build-dependencies]"));
     assert!(
