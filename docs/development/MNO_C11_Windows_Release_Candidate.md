@@ -885,6 +885,107 @@ pending macOS Stage 2E manual acceptance, remaining R4 package verification
 including targeted Windows NSIS verification using Rust 1.100.0, and final
 R5 documentation.
 
+### Stage 2E — macOS arm64 manual acceptance baseline, 9 December 2026 — OPEN
+
+The owner performed the manual checks below in the isolated standard account
+`MNOTEST`, using synthetic journal data and installing both app versions in
+`/Users/MNOTEST/Applications`. The Restore admission-order issue blocks macOS
+Stage 2E closure.
+
+| Item | Baseline |
+| --- | --- |
+| Official Preview | [macOS Apple Silicon 0.1.0, tag `v0.1.0`](https://github.com/MyNatureObservations/my-nature-observations/releases/tag/v0.1.0), source `1bf9bd150d3a187bd5002805b684d2ec989f96af` |
+| Preview DMG | `My.Nature.Observations_0.1.0_aarch64.dmg`, 10,220,683 bytes, SHA-256 `21ca8874a7512cb2ac65ad2fc4f33476b01428797547a4f41fde972ae90883d3` |
+| Internal build commit | `73583f355cf20e01cf6bd37b0e634874cbd1395b` |
+| Internal DMG | `My-Nature-Observations-0.4.0-macos-arm64-internal-73583f3.dmg`, 11,684,296 bytes, SHA-256 `e02056288ec2a993edb2099a9d7041e2b1aabdd8926fdd9c587c89ca51a76a99` |
+
+#### Owner-reported manual checks
+
+| Check | Result |
+| --- | --- |
+| Official Preview installation and synthetic journal | Passed. Created formatted journal text with a photograph, caption, saved place and weather. Restart persistence and ordinary Preview backup passed. |
+| Upgrade to internal 0.4.0 | Passed. Schema 4 migrated to schema 13, with a byte-identical protected source. Journal content, photograph, caption, saved place and weather were preserved. |
+| Post-migration editing and restart | Passed. Edits persisted, and ordinary schema-13 Backup and Open Export passed. |
+| Restore format 5/schema 4 | Content verification passed 9/9. Technical verification found initial schema-4 admission and successful protected migration on an additional native launch. See the blocker below. |
+| Restore format 14/schema 13 | Manual checks passed 8/8. Technical checks passed. |
+| Open Import preview and cancellation with Birds disabled | Passed 8/8. |
+| Birds activation and navigation | Passed 7/7. |
+| eBird activation and file picker | Passed 7/7. |
+| Synthetic eBird preview and cancellation | Passed 8/8. |
+| Final restart with Birds and eBird disabled | Passed 10/10. |
+
+No actual Open Import or eBird import was performed. The database results
+below are owner-reported manual and technical evidence. In a separate
+automated check, `node --test app/tests/ebird-preview.test.mjs` passed 18 tests,
+including parsing the synthetic fixture used in the manual preview. The R4
+package technical verification is recorded separately in
+`.r4-evidence/package-technical-verification.log` in the isolated worktree.
+
+#### Reported database evidence
+
+| Database or state | SHA-256 |
+| --- | --- |
+| Original protected schema-4 source from the Preview upgrade | `cc47ae663527b45c49e4ce3deb24411cc65ef2bcaebbf3922c810b15f199e59b` |
+| Restored schema-4 database and its byte-identical protected copy created on the additional native launch | `fe69c86b6b2c8f5d5b9ba572a9f18ed65480fd22c917147efd285c098d14dd51` |
+| Active schema-13 database after the additional native launch | `d125d8ac14f6909b1dfef6cb34d5a9b0a4379338eba04c7a1d765822619aa748` |
+| Active schema-13 database after schema-13 Restore | `903e82d2ae407516b770dc41bd8416c1b6bb37d14a0df9927366cf9b3e2fef4c` |
+
+All reported SQLite integrity checks passed. Both protected copies and all
+three backup and export files remained unchanged during the subsequent
+schema-13 Restore. No data loss or corruption was observed.
+
+#### Acceptance blocker — macOS Restore admission order
+
+Restoring format 5/schema 4 activates the archive on disk and blocks journal
+operations in the running process. Quit MNO exits the native process. The
+first manual reopen enters Restore Recovery. Finishing Recovery verifies and
+admits the restored schema-4 database as Ready in that process. The frontend
+refreshes database mode and navigates to the restored journal. The next
+ordinary native launch runs the shared migration and reaches schema 13.
+
+Source inspection established that normal journal writes can be admitted in
+the schema-4 interval. The manual exercise did not attempt a write in that
+interval. The intended guarantee is that a restored older database reaches
+the current schema before normal journal writes are admitted.
+
+- [Restore activation and native quit](../../app/src-tauri/src/restore_app.rs#L103-L125) and [manual reopen flow](../../app/src-tauri/src/restore_app.rs#L385-L413).
+- [Startup Recovery gate](../../app/src-tauri/src/startup.rs#L539-L554), [Recovery verification and admission](../../app/src-tauri/src/backup/restore_context/activation/startup.rs#L413-L456) and [database mode publication](../../app/src-tauri/src/recovery.rs#L78-L95).
+- [Ready transition](../../app/src-tauri/src/database_state.rs#L645-L665), [journal save gate](../../app/src-tauri/src/journal.rs#L81-L96) and [read/write database opener](../../app/src-tauri/src/database.rs#L26-L43).
+- [Frontend journal navigation](../../app/src/routes/+layout.svelte#L29-L35), [ordinary macOS and Linux startup migration](../../app/src-tauri/src/startup.rs#L455-L473) and [protected source retention](../../app/src-tauri/src/backup/restore_context/bird_upgrade.rs#L284-L319).
+
+Keep the correction focused on admission order. Preserve the existing
+Restore protocol and manual quit/reopen flow unless a concrete technical
+requirement justifies changing them. Windows verifies and acknowledges the
+restored generation before running the shared migration and returning Ready.
+Linux shares the ordinary-startup migration path. Its Restore UI remains
+deferred. [Windows startup ordering](../../app/src-tauri/src/startup.rs#L415-L452)
+
+#### Evidence archive and remaining work
+
+The six shared test inputs were copied to
+`~/Projects/mno-c11-macos-r4-73583f3/.r4-evidence/upgrade-test-evidence/`.
+The archive contains both DMGs and their checksum manifests,
+`Synthetic-Fern-1200x800.jpg` and `C11-Synthetic-eBird.csv`. Source and
+destination SHA-256, byte sizes and file modes matched for all six files.
+Both DMG manifests verified in both locations. The archive directory is
+`0755` and all six files are `0644`.
+
+- Add a targeted macOS regression test that checks schema 13 and the
+  byte-identical protected source at the first admission of normal writes
+  after restoring a schema-4 archive. The existing macOS subprocess test
+  uses a frozen schema-4 setup and permits operations after Recovery.
+  [Existing macOS Restore test](../../app/src-tauri/src/restore_app/tests.rs#L170-L199)
+- Correct Restore admission order and run cross-platform regression
+  verification.
+- Rebuild the internal macOS package and repeat targeted manual acceptance.
+- Finish Windows Rust 1.100.0 x64 NSIS package verification.
+- Complete final R5 documentation and close Stage 2E after the outstanding
+  checks pass.
+
+Full Linux Restore UI remains deferred to Stage 4. Physical power-loss
+durability remains untested. The existing npm security advisories remain
+open for release review.
+
 ### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
 
 The candidate shared baseline uses official Rustup Rust and Cargo **1.100.0**
@@ -934,12 +1035,13 @@ was arm64. npm reported three existing vulnerabilities (one low, one
 moderate and one high), and Vite warned about minified chunks over 500 kB.
 These warnings did not fail CI.
 
-R4A Fedora x86_64 RPM and R4B Ubuntu amd64 DEB build and package verification
-passed as recorded above. Both packages remain internal acceptance
-artifacts. R4 remains open for macOS DMG and targeted Windows x64 NSIS
-verification using Rust 1.100.0, including packaged notices and applicable
-platform checks. macOS Stage 2E manual acceptance and final R5 documentation
-remain pending. C11 Stage 2 and the Rust baseline transition remain open.
+R4A Fedora x86_64 RPM, R4B Ubuntu amd64 DEB and the baseline macOS arm64 DMG
+passed package verification. These packages remain internal acceptance
+artifacts. Targeted Windows x64 NSIS verification using Rust 1.100.0 remains
+open, including packaged notices and applicable platform checks. The macOS
+Restore blocker requires a corrected package and targeted manual
+acceptance. Final R5 documentation, C11 Stage 2 and the Rust baseline
+transition remain open.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
