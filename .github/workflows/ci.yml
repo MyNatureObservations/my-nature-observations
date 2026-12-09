@@ -128,6 +128,8 @@ jobs:
     name: Offline notices (macOS arm64 package)
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      MACOS_TARGET: aarch64-apple-darwin
     defaults:
       run:
         shell: bash
@@ -163,15 +165,17 @@ jobs:
           npm ci
           npm run i18n:compile
       - name: Build application and offline notices
-        run: npm run tauri build -- --bundles app
+        run: |
+          npm run tauri build -- --target "$MACOS_TARGET" --bundles app
+          printf 'MACOS_APP_BUNDLE=src-tauri/target/%s/release/bundle/macos/My Nature Observations.app\n' "$MACOS_TARGET" >> "$GITHUB_ENV"
       - name: Validate packaged notice resources
-        run: npm run notices:validate -- 'src-tauri/target/release/bundle/macos/My Nature Observations.app'
+        run: npm run notices:validate -- "$MACOS_APP_BUNDLE"
       - name: Verify macOS minimum version and arm64 code
         run: |
           python3 - <<'PYTHON'
-          import json, pathlib, plistlib, re, subprocess
+          import json, os, pathlib, plistlib, re, subprocess
           expected = json.loads(pathlib.Path('src-tauri/tauri.conf.json').read_text())['bundle']['macOS']['minimumSystemVersion']
-          bundle = pathlib.Path('src-tauri/target/release/bundle/macos/My Nature Observations.app')
+          bundle = pathlib.Path(os.environ['MACOS_APP_BUNDLE'])
           info = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
           assert info['LSMinimumSystemVersion'] == expected, info['LSMinimumSystemVersion']
           magic = {bytes.fromhex(h) for h in ('feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', 'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca')}

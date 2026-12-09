@@ -21,15 +21,16 @@ the problem. Avoid abstractions and rewrites without a demonstrated need.
 
 ## Start and build
 
-From `app/`:
+On Apple Silicon macOS, run from `app/`:
 
 ```sh
 npm run tauri dev
-npm run tauri build -- --bundles app
+npm run tauri build -- --target aarch64-apple-darwin --bundles app
 ```
 
 The first command automatically applies `src-tauri/tauri.dev.conf.json`. The second
-builds Production using the shared base configuration. No environment variable
+builds Production using the shared base configuration and writes
+`app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/My Nature Observations.app`. No environment variable
 is needed for normal development. `tauri dev --release` and `tauri build --debug`
 also receive the DEV overlay. The wrapper appends it after caller configuration
 arguments and before arguments forwarded to the application.

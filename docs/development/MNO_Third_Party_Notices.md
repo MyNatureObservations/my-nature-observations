@@ -4,7 +4,7 @@ Initial implementation scope: macOS arm64 release packaging, issue #14 prerequis
 
 ## Reproduce
 
-From `app/`, using Node/npm from CI and the reviewed **Rust 1.100.0** release toolchain:
+On Apple Silicon macOS, run from `app/` using Node/npm from CI and the reviewed **Rust 1.100.0** release toolchain:
 
 ```sh
 npm ci
@@ -13,8 +13,9 @@ cargo install cargo-about --version 0.9.3 --locked --features cli
 npm run build
 npm run notices:generate
 npm run notices:validate
-npm run tauri build -- --bundles app
-npm run notices:validate -- 'src-tauri/target/release/bundle/macos/My Nature Observations.app'
+macos_target=aarch64-apple-darwin
+npm run tauri build -- --target "$macos_target" --bundles app
+npm run notices:validate -- "src-tauri/target/$macos_target/release/bundle/macos/My Nature Observations.app"
 ```
 
 The Tauri `beforeBuildCommand` builds the client and generates/validates notices automatically. Generation requires build-time network access when locked Cargo sources or metadata dependencies are not cached. `cargo about generate` deliberately does not use `--offline`: the preceding target-specific fetch does not necessarily populate every package needed while Cargo resolves metadata (including other-platform packages). `--locked` remains mandatory, so downloads cannot change dependency versions. Offline operation applies to viewing the packaged notices and local source archives, not to generating them. It does not install a runtime service. `cargo-about` **0.9.3** is checked exactly; Vite and other npm build tools come from `package-lock.json`. Cargo resolution uses `--locked`, the explicit `aarch64-apple-darwin` target and the release `tauri/custom-protocol` feature. Build dependencies are conservatively included; development/test dependencies are excluded. This deliberately includes some components whose code does not survive final linking.

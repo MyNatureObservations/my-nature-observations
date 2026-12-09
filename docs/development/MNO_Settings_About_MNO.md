@@ -51,11 +51,12 @@ Primary references: [Tauri Info.plist merging](https://v2.tauri.app/reference/co
 Bygg om vid behov från `app/`:
 
 ```sh
-npm run tauri build -- --config src-tauri/tauri.dev.conf.json --bundles app
-npm run notices:validate -- 'src-tauri/target/release/bundle/macos/My Nature Observations DEV.app'
+macos_target=aarch64-apple-darwin
+npm run tauri build -- --target "$macos_target" --config src-tauri/tauri.dev.conf.json --bundles app
+npm run notices:validate -- "src-tauri/target/$macos_target/release/bundle/macos/My Nature Observations DEV.app"
 ```
 
-1. Avsluta eventuell äldre DEV-instans. Öppna det byggda **My Nature Observations DEV.app** från `app/src-tauri/target/release/bundle/macos/` i Finder; installera eller ersätt inte Production. DEV använder sin befintliga separata katalog `~/Library/Application Support/org.mynatureobservations.app.dev` och visar DEV-markeringen.
+1. Avsluta eventuell äldre DEV-instans. Öppna det byggda **My Nature Observations DEV.app** från `app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/` i Finder; installera eller ersätt inte Production. DEV använder sin befintliga separata katalog `~/Library/Application Support/org.mynatureobservations.app.dev` och visar DEV-markeringen.
 2. Öppna Settings. Prova Enter/Space och Tab för Språk och lokalisering, Data och säkerhet samt Om MNO. Kontrollera ikoner, avstånd, fokus, öppna/stäng och befintliga dataåtgärders synlighet. Kör inte Restore/import för detta test.
 3. Kontrollera Om MNO i svenska och engelska: ikon, namn, version mot paketets `CFBundleShortVersionString`, originalets MIT-text och GitHub-länken. Koppla från nätverket och öppna Tredjepartslicenser; följ en lokal MPL-källkodslänk. Nätverk krävs för GitHub, inte för licensnotiserna. Saknad/oläsbar resurs verifieras redan automatiskt med temporära filer; ändra inte en installerad apps resurser.
 4. Öppna platsväljaren via standardplatsen för väder. Prova namn/latitud/longitud i ny/redigera-läget vid normal och smal fönsterbredd. Tabba mellan fälten, kontrollera en sammanhängande fokusram och avbryt utan att spara. Bekräfta befintligt val och fältvärden.
