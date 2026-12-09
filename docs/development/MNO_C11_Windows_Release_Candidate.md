@@ -589,7 +589,7 @@ targets isolated. This work introduced no further cache optimization.
 
 Fedora automated verification is complete. Fedora KDE manual acceptance and
 the internal Fedora RPM verification are recorded below. Stage 2 remains
-open for Ubuntu verification and macOS regression verification.
+open for macOS regression verification. Ubuntu verification is recorded below.
 
 ### Stage 2E — Windows manual acceptance, 8 December 2026 — PASS
 
@@ -656,11 +656,9 @@ was used. Physical power loss was outside the test scope. The previously
 recorded build warnings and dependency vulnerabilities remain public
 release review items. The accepted installer remains internal.
 
-Windows manual acceptance is complete. Stage 2 remains open. Fedora KDE
-acceptance is recorded next; Ubuntu verification and macOS regression
-verification remain, following the shared cross-platform implementation
-strategy and keeping the work proportional to each platform's verification
-needs.
+Windows manual acceptance is complete. Fedora and Ubuntu verification are
+recorded below. Stage 2 remains open for macOS regression verification and
+targeted Windows NSIS verification using Rust 1.100.0.
 
 ### Stage 2E — Fedora 45 KDE manual acceptance, 9 December 2026 — PASS
 
@@ -763,11 +761,129 @@ apply to the tested Fedora 45 environment and local Btrfs filesystem.
 Preserve the test profiles, backups, exports, build artifacts and logs.
 
 Fedora Stage 2E manual acceptance and R4A Fedora RPM build and package
-verification are complete. C11 Stage 2 remains open: Ubuntu verification
-and macOS regression verification are still pending. The overall Rust
-1.100.0 transition remains under verification; do not treat this Fedora
-acceptance as final cross-platform release-baseline approval or start Stage
-3.
+verification are complete. Ubuntu verification is recorded below. C11 Stage 2
+and the Rust 1.100.0 transition remain open. Stage 3 remains pending.
+
+### Stage 2E — Ubuntu 26.04.1 GNOME manual acceptance, 9 December 2026 — PASS
+
+The owner completed manual acceptance on Ubuntu Desktop 26.04.1 LTS amd64
+with GNOME 50.1 on Wayland and a local ext4 filesystem. The owner used the
+dedicated standard local account `mno-test`, synthetic journal data and a
+synthetic JPEG photograph. The manual results and database evidence below
+come from the owner. Codex verified the package and build evidence separately.
+
+| Item | Accepted value |
+| --- | --- |
+| Package identity | `my-nature-observations`, version `0.4.0`, architecture `amd64` |
+| Application identifier | `org.mynatureobservations.app` |
+| Build commit | `a69b72f3ac9014d7b4f385cefd2b88f4999fa546` |
+| Internal DEB | `My-Nature-Observations-0.4.0-ubuntu26.04-amd64-internal-a69b72f.deb` |
+| DEB size / SHA-256 | 7,374,510 bytes / `4348a4b1c2a219b2207b99dcfdbb7288506f72549cd03906e7ab113a808a735d` |
+| Official starting package | `My.Nature.Observations_0.1.0_amd64.deb` from `v0.1.0-ubuntu-preview` |
+| Preview SHA-256 | `eef7637c6f3fdb4a6a2deb2012c568e0f83a683c07a07e1ebbdc2f4baaf8b3e7` |
+
+#### R4B Ubuntu DEB build and package verification — PASS
+
+The locked release build used official Rustup Rust and Cargo 1.100.0 for
+`x86_64-unknown-linux-gnu`, Node.js 26.15.0, npm 11.21.3, cargo-about 0.9.3
+and Tauri CLI 2.12.2. The release gate verified the compiler and Cargo
+identities and all 63 Rust runtime files against the pinned inventory.
+Translation validation covered 877 functions in English and Swedish.
+Svelte reported zero errors and zero warnings. The frontend build, notice
+generation, optimized Rust build and unsigned internal DEB build passed
+in 14 minutes 13 seconds overall.
+
+The extracted DEB passed all 17 payload checksum checks. It contained
+`/usr/bin/app`, a validated desktop entry, five PNG icons and the offline
+notice resources, including a zero-byte `.gitkeep` placeholder. Inspection
+found no journal data, application test fixtures or development caches.
+The packaged MIT license matched the repository license. The notice
+inventory and resources matched the generated files byte-for-byte, with
+416 components, 274 distinct notices and five verified MPL source archives.
+Packaged Rust runtime notices matched the pinned official Rustup evidence.
+
+The build host provided WebKitGTK and JavaScriptCoreGTK 4.1 at 2.52.6,
+GTK 3 at 3.24.52, libsoup 3 at 3.6.6, D-Bus at 1.16.2 and X11 at 1.8.13.
+The DEB declares `libwebkit2gtk-4.1-0` and `libgtk-3-0`. Both were
+available, with `libgtk-3-0t64` providing the GTK dependency. The ELF64
+x86-64 executable resolved its shared libraries in loader list mode on
+the build host. The highest required glibc symbol version observed was
+`GLIBC_2.39`. Older Ubuntu releases remain unverified.
+
+The original and archived DEBs were byte-identical. Local logs, package
+inspection, hashes and toolchain provenance are retained under
+`$HOME/.local/state/mno-build/evidence/r4b-a69b72f/`. The build logged 26
+Rust warnings, a Vite warning for minified chunks over 500 kB and Tauri's
+macOS-oriented warning about the identifier's `.app` suffix. The existing
+npm findings (one low, one moderate and one high) remain deferred release
+review items.
+
+#### Acceptance checklist
+
+All owner-performed checks passed without reported functional deviations.
+The published Preview checksum was verified before installation. Both DEBs
+use the same package name, architecture and application identifier, and
+`dpkg` orders version 0.4.0 above 0.1.0.
+[Official Ubuntu Preview release](https://github.com/MyNatureObservations/my-nature-observations/releases/tag/v0.1.0-ubuntu-preview)
+
+1. Installed the official 0.1.0 Preview and launched it from the desktop.
+2. Created a synthetic entry with a photograph, caption and saved place.
+   Confirmed persistence after restart, created an ordinary pre-upgrade
+   backup and verified the original schema-4 database.
+3. Installed the internal 0.4.0 DEB over the Preview. Confirmed normal
+   startup, protected migration to schema 13, and preservation of journal
+   content, photograph, caption, saved place and weather.
+4. Edited journal text, photograph size and placement, caption, saved place
+   and weather. Confirmed all changes persisted after restart and the
+   protected schema-4 source remained byte-identical.
+5. Created an ordinary schema-13 backup and completed Open Export. Inspected
+   the manifest, JSONL, Markdown, README and updated journal content.
+6. Recovered the original journal from the protected schema-4 database in
+   an isolated profile. Closed the isolated app and confirmed a final
+   normal desktop launch preserved all post-upgrade edits.
+
+#### Database and isolated recovery evidence
+
+| Database or state | Migration operation | SHA-256 |
+| --- | --- | --- |
+| Original schema-4 database and normal protected source | `7ac79421-be81-4b1c-89e2-a9df92a7d62e` | `af0a354fcdc45409e483e96230d08fbd07ec18acf020b8601c9cca2552893b27` |
+| Active schema-13 database immediately after migration | Original migration | `0498758310be807fb588f31b171e29cc95eeaf67343877b0d284af5df88156ac` |
+| Active schema-13 database after edits and restart | Original migration | `06d3e31f186aee2d5841dab54a9e757cb9555c9cd20537ad5eaf729a45efd634` |
+| Isolated protected schema-4 source | `82a01e20-99ad-419f-aa4c-91a05a564cbe` | `af0a354fcdc45409e483e96230d08fbd07ec18acf020b8601c9cca2552893b27` |
+| Isolated migrated schema-13 database | Isolated migration | `0498758310be807fb588f31b171e29cc95eeaf67343877b0d284af5df88156ac` |
+
+The normal protected source at
+`backups/bird-schema-upgrade/7ac79421-be81-4b1c-89e2-a9df92a7d62e/schema4.sqlite`
+remained byte-identical throughout acceptance.
+
+The owner used a profile under `$HOME/.local/share/mno-c11-step162/` with
+separate `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`
+directories. The owner copied the protected schema-4 database into that
+profile and verified byte identity before launching the installed release
+binary. The isolated application migrated the recovered database to schema
+13 and displayed the original journal state without subsequent edits.
+The isolated and initial schema-13 databases matched byte-for-byte in
+this specific test. Reproducibility across other inputs or environments
+remains unverified.
+
+After the isolated app closed, the normal active database and its protected
+source still matched their pre-recovery checksums. All four databases
+passed SQLite integrity checks, and none had WAL or SHM sidecars. The
+isolated initialization marker and data lock file were created
+automatically. The final normal desktop launch preserved the edited journal.
+
+#### Scope and remaining work
+
+The Birds module, eBird import and Open Import remain intentionally
+unavailable on Linux at this stage. Recovery from the protected schema-4
+source passed through the isolated profile. Full Linux Restore UI support
+remains deferred to Stage 4. Physical power-loss durability remains untested.
+
+Ubuntu R4B package verification and Ubuntu Stage 2E manual acceptance are
+complete. C11 Stage 2 and the overall Rust 1.100.0 transition remain open
+pending macOS Stage 2E manual acceptance, remaining R4 package verification
+including targeted Windows NSIS verification using Rust 1.100.0, and final
+R5 documentation.
 
 ### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
 
@@ -818,13 +934,12 @@ was arm64. npm reported three existing vulnerabilities (one low, one
 moderate and one high), and Vite warned about minified chunks over 500 kB.
 These warnings did not fail CI.
 
-R4 remains open for release-package verification of the macOS DMG, Windows
-x64 NSIS installer and Ubuntu amd64 DEB, including their packaged notices
-and applicable platform checks. The internal Fedora x86_64 RPM build and
-package verification passed in R4A as recorded above; it remains an
-internal acceptance artifact. R5 and C11 Stage 2 remain open. Final
-acceptance of the Rust baseline transition is pending the remaining
-platform verification.
+R4A Fedora x86_64 RPM and R4B Ubuntu amd64 DEB build and package verification
+passed as recorded above. Both packages remain internal acceptance
+artifacts. R4 remains open for macOS DMG and targeted Windows x64 NSIS
+verification using Rust 1.100.0, including packaged notices and applicable
+platform checks. macOS Stage 2E manual acceptance and final R5 documentation
+remain pending. C11 Stage 2 and the Rust baseline transition remain open.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
