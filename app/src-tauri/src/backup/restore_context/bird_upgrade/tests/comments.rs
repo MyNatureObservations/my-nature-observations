@@ -356,10 +356,14 @@ fn comments_activation_child() {
         crate::backup::restore_context::activation::startup::Action::FinishNew,
     )
     .unwrap();
-    assert_eq!(
-        crate::backup::restore_context::activation::journal_proof(&active).unwrap(),
-        expected
-    );
+    if mode == "restore9" {
+        assert_restored_content(&active, &expected);
+    } else {
+        assert_eq!(
+            crate::backup::restore_context::activation::journal_proof(&active).unwrap(),
+            expected
+        );
+    }
 }
 
 #[test]

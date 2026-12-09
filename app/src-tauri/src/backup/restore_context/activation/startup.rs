@@ -309,6 +309,7 @@ pub(crate) fn status(state: &DatabaseState) -> Outcome<View> {
 // Only complete() can construct this one-use startup owner; no Clone/Serde.
 pub(crate) struct VerifiedStartupActivation<'s> {
     session: DetachedSession<'s>,
+    restore: bool,
 }
 impl VerifiedStartupActivation<'_> {
     pub(crate) fn matches(&self, state: &DatabaseState) -> bool {
@@ -318,10 +319,16 @@ impl VerifiedStartupActivation<'_> {
         self.session
             .check_startup(state, generation)
             .map_err(|_| Error::Coordination)?;
-        // The disk gate was retired only AFTER full content verification and
-        // barriers, with no live SQLite connections. No late SQL acquisition or
-        // content validation may fail after that gate has disappeared. The
-        // original DirectoryLease/session excludes all coordinated writers.
+        // The verified Restore record is durably retired before migration can
+        // replace its target. On failure, this process stays blocked and the
+        // next ordinary startup can validate or retry under its own lease.
+        if self.restore && !state.permits_legacy_protocol_fixture() {
+            let path = self
+                .session
+                .database_path()
+                .map_err(|_| Error::Coordination)?;
+            super::super::bird_upgrade::initialize_ebird(&path).map_err(|_| Error::Verification)?;
+        }
         point("startup-before-admit")?;
         Ok(())
     }
@@ -405,6 +412,8 @@ fn complete<'s>(
     let binding = session.detach_binding().map_err(|_| Error::Coordination)?;
     Ok(VerifiedStartupActivation {
         session: session.into_detached_session(binding),
+        // Use the verified record's format, independent of Recovery display classification.
+        restore: marker.format == "mno-database-activation",
     })
 }
 pub(crate) fn run(state: &DatabaseState, action: Action) -> Outcome<()> {
@@ -435,6 +444,7 @@ pub(crate) fn run_confirmed(
         let binding = session.detach_binding().map_err(|_| Error::Coordination)?;
         VerifiedStartupActivation {
             session: session.into_detached_session(binding),
+            restore: false,
         }
     } else {
         let root = session.database_path().map_err(|_| Error::Coordination)?;

@@ -175,6 +175,99 @@ fn app_restore_child() {
     let root = PathBuf::from(std::env::var_os("MNO_ACTIVATION_ROOT").unwrap());
     let state = DatabaseState::default();
     let data = root.join("data");
+    if mode == "restore-schema4-from-schema13" {
+        // Fresh startup creates a protected schema-4 copy of its own.
+        // Seed only its verified schema-13 database in the Restore target.
+        let seed = DatabaseState::default();
+        let source = seed
+            .initialize_startup(&root.join("schema13-seed"))
+            .unwrap();
+        fs::create_dir(&data).unwrap();
+        fs::copy(source, data.join("mno.sqlite")).unwrap();
+
+        let active = state.initialize_startup(&data).unwrap();
+        let db = Connection::open_with_flags(active, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let schema: u32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(schema, 13);
+        db.close().unwrap();
+
+        let archive = root.join("portable.mno-backup");
+        let manifest = backup::verify_backup(&archive).unwrap();
+        assert_eq!(
+            (manifest.format_version, manifest.database_schema_version),
+            (5, 4)
+        );
+        let choice = validate_selection(&state, archive).unwrap();
+        activate_selection(&state, choice).unwrap();
+        assert!(
+            state.operation(None).is_err(),
+            "activation must leave journal operations blocked"
+        );
+        return;
+    }
+    if matches!(
+        mode.as_str(),
+        "finish-schema4-restore" | "fail-restore-migration"
+    ) {
+        assert!(state.initialize_startup(&data).is_err());
+        assert!(
+            state.operation(None).is_err(),
+            "startup must wait for Restore Recovery"
+        );
+        let action = startup::Action::FinishNew;
+        assert!(startup::status(&state).unwrap().actions.contains(&action));
+        let restored = fs::read(data.join("mno.sqlite")).unwrap();
+        let shared = RestoreState::default();
+        if mode == "fail-restore-migration" {
+            let staging = data.join("backups/bird-schema-upgrade");
+            fs::write(&staging, b"synthetic path obstruction").unwrap();
+            assert!(crate::recovery::run_owned(&state, &shared, action, None).is_err());
+            assert!(state.operation(None).is_err());
+            assert!(
+                !data.join("recovery").exists(),
+                "verified Restore must be retired before migration"
+            );
+            assert_eq!(fs::read(data.join("mno.sqlite")).unwrap(), restored);
+            fs::remove_file(staging).unwrap();
+            return;
+        }
+        drop(crate::recovery::run_owned(&state, &shared, action, None).unwrap());
+
+        // Inspect the admitted database in this process, before any ordinary reopen.
+        let _operation = state
+            .operation(None)
+            .expect("Recovery should admit journal operations");
+        let active = state.ready_database_path().unwrap();
+        let db = Connection::open_with_flags(&active, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let schema: u32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        let integrity: String = db
+            .pragma_query_value(None, "integrity_check", |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+        db.close().unwrap();
+        assert_rows(&active);
+        assert_eq!(
+            schema, 13,
+            "Restore Recovery admitted normal journal operations before migrating the restored database"
+        );
+
+        let mut attempts = fs::read_dir(data.join("backups/bird-schema-upgrade")).unwrap();
+        let protected = attempts
+            .next()
+            .unwrap()
+            .unwrap()
+            .path()
+            .join("schema4.sqlite");
+        assert!(attempts.next().is_none(), "expected exactly one migration");
+        assert_eq!(fs::read(protected).unwrap(), restored);
+        return;
+    }
     if matches!(mode.as_str(), "restart" | "restart-before") {
         assert!(state.initialize_startup(&data).is_err());
         assert!(state.operation(None).is_err());
@@ -247,10 +340,14 @@ fn app_restore_child() {
     std::process::exit(89);
 }
 fn launch(root: &Path, mode: &str, code: i32) {
+    launch_with_migration_checkpoint(root, mode, code, "");
+}
+fn launch_with_migration_checkpoint(root: &Path, mode: &str, code: i32, checkpoint: &str) {
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", CHILD, "--nocapture"])
         .env("MNO_ACTIVATION_ROOT", root)
         .env("MNO_APP_RESTORE_MODE", mode)
+        .env("MNO_BIRD_UPGRADE_CRASH", checkpoint)
         .env(
             "MNO_ACTIVATION_MODE",
             if mode == "early-error" {
@@ -272,6 +369,79 @@ fn launch(root: &Path, mode: &str, code: i32) {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+#[test]
+fn c11_schema4_restore_reaches_current_schema_before_admission() {
+    let root = tempfile::tempdir_in("/private/tmp").unwrap();
+    create_portable_backup(root.path());
+    launch(root.path(), "restore-schema4-from-schema13", 0);
+    launch(root.path(), "finish-schema4-restore", 0);
+}
+
+#[test]
+fn c11_restore_migration_failure_and_interruptions_remain_recoverable() {
+    for (mode, checkpoint, code, interrupted_schema) in [
+        ("fail-restore-migration", "", 0, 4),
+        ("finish-schema4-restore", "before-publish", 77, 4),
+        ("finish-schema4-restore", "after-publish", 77, 13),
+    ] {
+        let root = tempfile::tempdir_in("/private/tmp").unwrap();
+        create_portable_backup(root.path());
+        launch(root.path(), "restore-schema4-from-schema13", 0);
+        let data = root.path().join("data");
+        let active = data.join("mno.sqlite");
+        let restored = fs::read(&active).unwrap();
+        launch_with_migration_checkpoint(root.path(), mode, code, checkpoint);
+        assert!(!data.join("recovery").exists());
+        let db = Connection::open_with_flags(&active, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let schema: u32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(schema, interrupted_schema, "{mode}: {checkpoint}");
+        db.close().unwrap();
+
+        let copies = || {
+            fs::read_dir(data.join("backups/bird-schema-upgrade"))
+                .unwrap()
+                .map(|entry| entry.unwrap().path().join("schema4.sqlite"))
+                .collect::<Vec<_>>()
+        };
+        let previous = if checkpoint.is_empty() {
+            Vec::new()
+        } else {
+            copies()
+        };
+        assert_eq!(previous.len(), usize::from(!checkpoint.is_empty()));
+        for copy in &previous {
+            assert_eq!(fs::read(copy).unwrap(), restored);
+        }
+
+        let state = DatabaseState::default();
+        let admitted = state.initialize_startup(&data).unwrap();
+        let _operation = state.operation(None).unwrap();
+        let db = Connection::open_with_flags(&admitted, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+        let schema: u32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        let integrity: String = db
+            .pragma_query_value(None, "integrity_check", |r| r.get(0))
+            .unwrap();
+        assert_eq!((schema, integrity.as_str()), (13, "ok"));
+        db.close().unwrap();
+        assert_rows(&admitted);
+        let retained = copies();
+        assert_eq!(
+            retained.len(),
+            previous.len() + usize::from(interrupted_schema == 4)
+        );
+        assert!(previous.iter().all(|copy| retained.contains(copy)));
+        for copy in retained {
+            assert_eq!(fs::read(copy).unwrap(), restored);
+        }
+    }
+}
+
 #[test]
 fn portable_backup_from_deleted_installation_uses_app_chain() {
     let root = tempfile::tempdir_in("/private/tmp").unwrap();
