@@ -281,6 +281,22 @@ fn restore_old_and_new_backups_over_upgraded_journal_use_existing_completion() {
         assert!(output.status.success(), "{output:?}");
     }
 }
+fn assert_restored_content(path: &Path, expected: &crate::open_import::ContentProof) {
+    let proof = verify_for(path, 13, expected.version - 1).unwrap();
+    assert_eq!(proof.sha256, expected.sha256);
+    assert_eq!(proof.entry_count, expected.entry_count);
+}
+
+fn assert_list_with_migrated_row_ids(
+    mut actual: crate::bird_observations::List,
+    expected: crate::bird_observations::List,
+) {
+    for row in &mut actual.rows {
+        assert!(row.row_id.take().is_some());
+    }
+    assert_eq!(actual, expected);
+}
+
 #[test]
 fn restore_process_child() {
     let Ok(format) = std::env::var("MNO_BIRD_RESTORE_FORMAT") else {
@@ -369,58 +385,10 @@ fn restore_process_child() {
     )
     .unwrap();
     assert!(restarted.operation(None).is_ok());
-    if format == "5" {
-        let mut restored = crate::database::open_existing(&path).unwrap();
-        assert_eq!(
-            restored
-                .pragma_query_value::<u32, _>(None, "user_version", |r| r.get(0))
-                .unwrap(),
-            4
-        );
-        assert_eq!(
-            crate::storage_content::verify_v5(&mut restored, &AtomicBool::new(false)).unwrap(),
-            before
-        );
-        close(restored);
-        let generation = restarted.operation(None).unwrap().snapshot(()).generation;
-        let db = crate::database::open_existing(&path).unwrap();
-        let place: String = db
-            .query_row("SELECT id FROM places", [], |r| r.get(0))
-            .unwrap();
-        close(db);
-        let bytes = fs::read(&path).unwrap();
-        assert_eq!(
-            crate::bird_observations::create(
-                &restarted,
-                &crate::journal_search::SearchState::default(),
-                generation,
-                "2026-11-13",
-                &place,
-                &[crate::bird_observations::SpeciesCount {
-                    row_id: None,
-                    photo: None,
-                    avibase_id: "synthetic-after-restore".into(),
-                    taxonomy_version: "AviList v2026".into(),
-                    count: 1,
-                    comment: None,
-                }],
-                Some("entry")
-            )
-            .unwrap_err(),
-            "bird_list_schema_unsupported"
-        );
-        assert_eq!(fs::read(&path).unwrap(), bytes);
-    }
-    drop(restarted);
-    let final_start = crate::database_state::DatabaseState::default();
-    final_start.initialize_schema5_startup(&data).unwrap();
-    assert_eq!(verify(&path, true).unwrap(), before);
+    assert_eq!(verify_for(&path, 13, 4).unwrap(), before);
     if format == "6" {
-        let mut db = crate::database::open_existing(&path).unwrap();
-        assert_eq!(
-            Some(crate::storage_content::verify_v6(&mut db, &AtomicBool::new(false)).unwrap()),
-            expected
-        );
+        assert_eq!(Some(verify_for(&path, 13, 5).unwrap()), expected);
+        let db = crate::database::open_existing(&path).unwrap();
         assert_eq!(
             db.query_row("SELECT count(*) FROM bird_lists", [], |r| r
                 .get::<_, u32>(0))
@@ -429,11 +397,15 @@ fn restore_process_child() {
         );
         close(db);
     }
+    drop(restarted);
+    let final_start = crate::database_state::DatabaseState::default();
+    final_start.initialize_startup(&data).unwrap();
+    assert_eq!(verify_for(&path, 13, 4).unwrap(), before);
     let generation = final_start.operation(None).unwrap().snapshot(()).generation;
     for expected in expected_lists {
-        assert_eq!(
+        assert_list_with_migrated_row_ids(
             crate::bird_observations::reopen(&final_start, generation, &expected.id).unwrap(),
-            expected
+            expected,
         );
     }
     if format == "5" {

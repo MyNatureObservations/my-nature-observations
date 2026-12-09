@@ -377,6 +377,8 @@ fn recovery_child() {
         fs::remove_file(&asset.original_path).unwrap();
         asset.entry_id = "previous".into();
         save(&mut db, "previous", "2026-10-30", "", TEXT, &[asset], true).unwrap();
+        let proof = storage_content::verify_v5(&mut db, &AtomicBool::new(false)).unwrap();
+        fs::write(root.join("previous-photo-proof"), proof.sha256).unwrap();
         drop(db);
         let maintenance = state.maintenance().unwrap();
         let result = backup::restore_context::activation::activate(
@@ -422,7 +424,31 @@ fn recovery_child() {
         backup::restore_context::activation::startup::run(&state, action).unwrap();
         let path = state.ready_database_path().unwrap();
         let mut db = Connection::open(path).unwrap();
-        storage_content::verify_v5(&mut db, &AtomicBool::new(false)).unwrap();
+        let flag = AtomicBool::new(false);
+        if view.operation == backup::restore_context::activation::startup::Operation::Restore {
+            storage_content::verify_v14(&mut db, &flag).unwrap();
+            let snapshot = db.transaction().unwrap();
+            let restored = storage_content::verified_snapshot_v5(&snapshot, &flag).unwrap();
+            snapshot.commit().unwrap();
+            if mode == "keep" {
+                assert_eq!(
+                    restored.sha256,
+                    fs::read_to_string(root.join("previous-photo-proof")).unwrap()
+                );
+            } else {
+                let mut source = Connection::open_with_flags(
+                    root.join("source.sqlite"),
+                    rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+                )
+                .unwrap();
+                assert_eq!(
+                    restored,
+                    storage_content::verify_v5(&mut source, &flag).unwrap()
+                );
+            }
+        } else {
+            storage_content::verify_v5(&mut db, &flag).unwrap();
+        }
         let asset_id = fs::read_to_string(root.join("asset-id")).unwrap();
         if mode != "keep" {
             let content: String = db

@@ -46,6 +46,16 @@ fn ordinary_restore_format14_prepares_activates_and_reopens() {
     let active = state
         .initialize_schema12_startup(&root.join("data"))
         .unwrap();
+    let upgrades = root.join("data/backups/bird-schema-upgrade");
+    let mut attempts = fs::read_dir(&upgrades).unwrap();
+    let protected = attempts
+        .next()
+        .unwrap()
+        .unwrap()
+        .path()
+        .join("schema4.sqlite");
+    assert!(attempts.next().is_none());
+    let protected_bytes = fs::read(&protected).unwrap();
     assert_eq!(
         Connection::open(&active)
             .unwrap()
@@ -66,15 +76,15 @@ fn ordinary_restore_format14_prepares_activates_and_reopens() {
             .contains(&startup::Action::FinishNew)
     );
     startup::run(&recovery, startup::Action::FinishNew).unwrap();
-    drop(recovery);
-    let ready = DatabaseState::default();
-    ready.initialize_startup(&root.join("data")).unwrap();
-    let mut db = crate::database::open_existing(&active).unwrap();
+    let _operation = recovery.operation(None).unwrap();
+    let mut db = crate::database::open_existing(&recovery.ready_database_path().unwrap()).unwrap();
     assert_eq!(
         crate::storage_content::verify_v14(&mut db, &AtomicBool::new(false)).unwrap(),
         expected
     );
     db.close().unwrap();
+    assert_eq!(fs::read_dir(upgrades).unwrap().count(), 1);
+    assert_eq!(fs::read(protected).unwrap(), protected_bytes);
 }
 #[test]
 fn ordinary_restore_rejects_future_and_structurally_invalid_backups() {

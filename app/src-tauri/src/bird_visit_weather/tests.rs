@@ -803,6 +803,14 @@ fn complete_visit_weather_restore_and_import_activation_reopen() {
     }
     drop(maintenance);
     drop(f.state);
+    if mode.starts_with("import") {
+        let marker: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("data/recovery/activation-v1.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(marker["format"], "mno-open-import-activation");
+        assert_eq!(marker["version"], if older { 49 } else { 50 });
+    }
     let recovery = DatabaseState::default();
     assert!(
         recovery
@@ -820,11 +828,26 @@ fn complete_visit_weather_restore_and_import_activation_reopen() {
         crate::backup::restore_context::activation::startup::Action::FinishNew,
     )
     .unwrap();
+    let restored = mode.starts_with("restore");
+    let expected_schema = if restored { 13 } else { 12 };
+    let admitted = recovery.ready_database_path().unwrap();
+    let db =
+        Connection::open_with_flags(admitted, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(
+        db.pragma_query_value::<u32, _>(None, "user_version", |r| r.get(0))
+            .unwrap(),
+        expected_schema
+    );
+    db.close().unwrap();
     drop(recovery);
     let ready = DatabaseState::default();
-    ready
-        .initialize_schema12_startup(&root.join("data"))
-        .unwrap();
+    if restored {
+        ready.initialize_startup(&root.join("data")).unwrap();
+    } else {
+        ready
+            .initialize_schema12_startup(&root.join("data"))
+            .unwrap();
+    }
     if older {
         let db = crate::database::open_existing(&f.path).unwrap();
         assert!(read_all(&db).unwrap().is_empty());
@@ -840,7 +863,7 @@ fn complete_visit_weather_restore_and_import_activation_reopen() {
         assert_eq!(
             db.pragma_query_value::<u32, _>(None, "user_version", |r| r.get(0))
                 .unwrap(),
-            12
+            expected_schema
         );
         db.close().unwrap();
     } else {

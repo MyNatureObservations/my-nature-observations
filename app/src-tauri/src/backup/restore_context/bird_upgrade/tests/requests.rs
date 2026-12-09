@@ -379,13 +379,17 @@ fn receipts_activation_child() {
         crate::backup::restore_context::activation::startup::Action::FinishNew,
     )
     .unwrap();
-    assert_eq!(
-        crate::backup::restore_context::activation::journal_proof(&active).unwrap(),
-        expected
-    );
+    if mode.starts_with("restore") {
+        assert_restored_content(&active, &expected);
+    } else {
+        assert_eq!(
+            crate::backup::restore_context::activation::journal_proof(&active).unwrap(),
+            expected
+        );
+    }
     drop(state);
-    // Ordinary restart upgrades older restored databases; no receipt/ID is
-    // invented for a missing old request when the archive predates receipts.
+    // No receipt/ID is invented for a missing old request when the
+    // archive predates receipts, including after reopening the journal.
     let ready = DatabaseState::default();
     ready.initialize_startup(&root.join("data")).unwrap();
     let g = ready.operation(None).unwrap().snapshot(()).generation;

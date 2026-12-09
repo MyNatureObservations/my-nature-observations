@@ -177,13 +177,22 @@ fn visit_activation_child() {
         super::super::super::activation::startup::Action::FinishNew,
     )
     .unwrap();
-    assert_eq!(
-        super::super::super::activation::journal_proof(&active).unwrap(),
-        expected
-    );
+    if mode == "restore" {
+        assert_restored_content(&active, &expected);
+    } else {
+        assert_eq!(
+            super::super::super::activation::journal_proof(&active).unwrap(),
+            expected
+        );
+    }
     if matches!(mode.as_str(), "restore" | "import7") {
         let g = target.operation(None).unwrap().snapshot(()).generation;
-        assert_eq!(birds::reopen(&target, g, &id).unwrap(), saved);
+        let reopened = birds::reopen(&target, g, &id).unwrap();
+        if mode == "restore" {
+            assert_list_with_migrated_row_ids(reopened, saved);
+        } else {
+            assert_eq!(reopened, saved);
+        }
     }
 }
 
