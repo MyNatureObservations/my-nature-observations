@@ -587,9 +587,9 @@ measure whether sharing a compatible dependency cache across probes
 reduces repeated cold builds while keeping probe sources and Cargo
 targets isolated. This work introduced no further cache optimization.
 
-Fedora automated verification is complete. Stage 2 remains open for manual
-Fedora KDE acceptance using an internal x86_64 RPM and synthetic journal,
-Ubuntu verification, and macOS regression verification.
+Fedora automated verification is complete. Fedora KDE manual acceptance and
+the internal Fedora RPM verification are recorded below. Stage 2 remains
+open for Ubuntu verification and macOS regression verification.
 
 ### Stage 2E — Windows manual acceptance, 8 December 2026 — PASS
 
@@ -656,10 +656,118 @@ was used. Physical power loss was outside the test scope. The previously
 recorded build warnings and dependency vulnerabilities remain public
 release review items. The accepted installer remains internal.
 
-Windows manual acceptance is complete. Stage 2 remains open. Continue
-with Fedora KDE, then Ubuntu and macOS, following the shared cross-platform
-implementation strategy and keeping the work proportional to the
-verification needs of each platform.
+Windows manual acceptance is complete. Stage 2 remains open. Fedora KDE
+acceptance is recorded next; Ubuntu verification and macOS regression
+verification remain, following the shared cross-platform implementation
+strategy and keeping the work proportional to each platform's verification
+needs.
+
+### Stage 2E — Fedora 45 KDE manual acceptance, 9 December 2026 — PASS
+
+The owner completed manual acceptance on Fedora 45 KDE Plasma x86_64 with a
+local Btrfs filesystem, using the dedicated standard account `mno-test`.
+The results and private test-database evidence below are based on the
+owner's reported observations; Codex did not inspect the test user's
+private journal files.
+
+| Item | Accepted value |
+| --- | --- |
+| Application | MNO 0.4.0, installed as `my-nature-observations-0.4.0-1.x86_64` |
+| Rust toolchain | Fedora native RPM Rust and Cargo 1.100.0 |
+| Build commit | `d0270145a9cbd33b473f3914162992e8530d683a` |
+| Internal RPM | `My-Nature-Observations-0.4.0-fedora45-x86_64-internal-d027014.rpm` |
+| RPM size / SHA-256 | 7,434,336 bytes / `5ccda775122f53c053a55ac1996a4bc203744264a9cbd40e0009d70fa3fe7154` |
+| Official starting package | Fedora 0.1.0 Preview; SHA-256 `5a34415a0f9588b8dc67a34c846b461bdace7cda7b020d5ad0b772b9054df3cb` |
+
+#### Fedora RPM build and package verification
+
+R4A built the RPM from the verified Fedora Rust 1.100.0 profile and checked
+the extracted package without installing it as part of package inspection.
+RPM metadata, architecture, application executable, desktop integration,
+icon, runtime requirements and packaged notice resources were verified.
+Offline notice validation passed against the extracted package. The Fedora
+compiler-rt 23.1.5 `LICENSE` and `CREDITS` resources were present in the
+Fedora-specific notices. The generated RPM and named internal artifact had
+identical SHA-256 checksums. Existing build warnings and deferred dependency
+security findings remain tracked review items; they were not new manual
+acceptance failures.
+
+#### Acceptance checklist
+
+All practical checks passed, with no reported deviations.
+
+1. Installed and started the official Fedora 0.1.0 Preview on Fedora 45.
+2. Created a synthetic journal with text, photograph, caption and saved place A.
+3. Confirmed the journal persisted after restart and created an ordinary
+   backup before upgrade.
+4. Verified the original schema-4 database and upgraded the application to
+   internal MNO 0.4.0 by RPM.
+5. Confirmed normal startup without Recovery or error screens; all eight
+   journal preservation checks passed.
+6. Confirmed protected migration from schema 4 to schema 13.
+7. Continued editing journal text, photograph size and placement, caption,
+   saved place and weather; created and selected saved place B while
+   retaining place A.
+8. Confirmed all eight restart-persistence checks passed.
+9. Created an ordinary schema-13 backup without overwriting the earlier
+   backup and passed all eight Open Export checks.
+10. Recovered the original schema-4 journal using the installed
+    production-mode application in an isolated profile; all eleven visual
+    recovery checks passed.
+11. Passed all ten final ordinary-profile checks.
+
+#### Database and isolated recovery evidence
+
+| Database or state | Migration operation | SHA-256 |
+| --- | --- | --- |
+| Original schema-4 database and protected source | `6a8cd7ce-8b8b-405b-bd7f-ff452823d092` | `e95fbe411eac7ec18571d812ae1083e60ba22e80d457c8f16e1da90a391e9924` |
+| Active schema-13 database immediately after migration | Original migration | `345d06e2708b44ba22812c1759bd9eb9f89956f3957a5584ef9faa862095571a` |
+| Active schema-13 database after edits and restart | Original migration | `01b61d93336eaefd6e2e8c3efa46416c94ee679e14082514d48ea01be8caf962` |
+| Isolated recovered schema-13 database | `c143d322-15aa-4c67-b309-60853fb4bfc9` | `345d06e2708b44ba22812c1759bd9eb9f89956f3957a5584ef9faa862095571a` |
+
+The original protected source at
+`backups/bird-schema-upgrade/6a8cd7ce-8b8b-405b-bd7f-ff452823d092/schema4.sqlite`
+remained byte-identical to the original schema-4 database throughout later
+testing. The active database changed as expected after editing; the
+protected source and original migration operation remained unchanged.
+
+For isolated recovery, all MNO processes were closed first. Under the same
+standard account, a fresh XDG data, configuration and cache environment was
+used with profile root
+`/home/mno-test/.local/share/mno-c11-step124`. The protected schema-4 source
+was copied into an otherwise empty private data directory with directory
+permissions `0700` and database permissions `0600`; source integrity and
+byte identity were checked before startup. No debug-only overrides,
+manually created initialization markers or lock files were used. The
+installed production executable `/usr/bin/app` was launched with the
+isolated XDG environment. The original journal, photograph, caption,
+placement and saved place A were recovered; subsequent edits and saved
+place B were absent.
+
+The isolated schema-4 source had the same SHA-256 as the original. Both
+isolated databases passed SQLite integrity checks, and no SQLite WAL, SHM
+or journal sidecars were found beside them during final technical
+verification. The two independent migrations produced byte-identical
+schema-13 databases in this test case; this is not a general determinism
+claim. Immediately after isolated recovery, the ordinary active database
+and original protected source were independently verified unchanged. A
+normal KDE application-menu startup then confirmed the ordinary edited
+journal remained available.
+
+#### Scope and remaining work
+
+The Birds module, eBird import and Open Import remain intentionally
+unavailable on Linux at this stage. Full Linux Restore UI remains deferred
+to C11 Stage 4. Physical power-loss durability was not tested. These results
+apply to the tested Fedora 45 environment and local Btrfs filesystem.
+Preserve the test profiles, backups, exports, build artifacts and logs.
+
+Fedora Stage 2E manual acceptance and R4A Fedora RPM build and package
+verification are complete. C11 Stage 2 remains open: Ubuntu verification
+and macOS regression verification are still pending. The overall Rust
+1.100.0 transition remains under verification; do not treat this Fedora
+acceptance as final cross-platform release-baseline approval or start Stage
+3.
 
 ### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
 
@@ -711,10 +819,12 @@ moderate and one high), and Vite warned about minified chunks over 500 kB.
 These warnings did not fail CI.
 
 R4 remains open for release-package verification of the macOS DMG, Windows
-x64 NSIS installer, Fedora x86_64 RPM and Ubuntu amd64 DEB, including
-their packaged notices and applicable platform checks. R5 and C11 Stage 2
-remain open. Final acceptance of the Rust baseline transition is pending
-package verification.
+x64 NSIS installer and Ubuntu amd64 DEB, including their packaged notices
+and applicable platform checks. The internal Fedora x86_64 RPM build and
+package verification passed in R4A as recorded above; it remains an
+internal acceptance artifact. R5 and C11 Stage 2 remain open. Final
+acceptance of the Rust baseline transition is pending the remaining
+platform verification.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
