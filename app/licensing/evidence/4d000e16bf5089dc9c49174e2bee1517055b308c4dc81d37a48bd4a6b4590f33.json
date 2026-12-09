@@ -1,0 +1,277 @@
+{
+  "format": 1,
+  "profile": "fedora-rpm",
+  "distribution": {
+    "id": "fedora",
+    "version": "45",
+    "architecture": "x86_64"
+  },
+  "rust": {
+    "version": "1.100.0",
+    "commit": "0ef1bc386059596dada8fb65b50425aab2ea637a",
+    "package": "rust-1.100.0-1.fc45.x86_64",
+    "sourceRpm": "rust-1.100.0-1.fc45.src.rpm"
+  },
+  "cargo": {
+    "version": "1.100.0",
+    "commit": "3acc79c0c841844675bc53a605922dbfc441e750",
+    "package": "cargo-1.100.0-1.fc45.x86_64",
+    "sourceRpm": "rust-1.100.0-1.fc45.src.rpm"
+  },
+  "rustStd": {
+    "package": "rust-std-static-1.100.0-1.fc45.x86_64",
+    "sourceRpm": "rust-1.100.0-1.fc45.src.rpm"
+  },
+  "koji": {
+    "rustBuildId": 3141651,
+    "buildrootId": 72487474,
+    "buildUrl": "https://koji.fedoraproject.org/koji/buildinfo?buildID=3141651"
+  },
+  "compilerRt": {
+    "nevra": "compiler-rt-23.1.5-2.fc45.x86_64",
+    "sourceRpm": "llvm-23.1.5-2.fc45.src.rpm",
+    "sourceTag": "llvmorg-23.1.5",
+    "sourceUrl": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.5/compiler-rt",
+    "builtinsSourceArchiveSha256": "0da9abe567f729512009967cdbb33099bcd92c1cc725b0a0d8a63e27095a278a",
+    "licenseFileSha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+    "creditsFileSha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+  },
+  "target": "x86_64-unknown-linux-gnu",
+  "runtimeInventory": {
+    "count": 55,
+    "sha256": "a8f511c91a3facd559d660c2cc70a7be11e7edbc8aad8e1e3e0d209bb910ee56",
+    "files": [
+      {
+        "path": "libaddr2line-85b9e5e78ccd51bb.rlib",
+        "sha256": "19e41c39c57fc9a95c973579f68c2726caeaa0a92a8c74117bdf2282816b3b31"
+      },
+      {
+        "path": "libaddr2line-85b9e5e78ccd51bb.rmeta",
+        "sha256": "c220c6aad3bbf698c263fcb91f41d6d6b25562c0b88e9e03a361ad50e4238cfd"
+      },
+      {
+        "path": "libadler2-88ec5f4f52ea4ff7.rlib",
+        "sha256": "a8dc26624de7bc09ba4d3172961a9b4cad917740ffbf3f482ccb1ad81ba9fa1e"
+      },
+      {
+        "path": "libadler2-88ec5f4f52ea4ff7.rmeta",
+        "sha256": "4fda6842660797bb6a94d77db554af5ced86c306dc856df21072cae61fdb2de3"
+      },
+      {
+        "path": "liballoc-610d2f5383c6e886.rlib",
+        "sha256": "1bef0aa475cc3915846818d5f663bcc9ca0738e68ba12d98c4f8d43bca8c9ae4"
+      },
+      {
+        "path": "liballoc-610d2f5383c6e886.rmeta",
+        "sha256": "9b59a41cf95c6aa4544ece8b3b2a0d35b6084f7cad8772186e27f8a5f15be970"
+      },
+      {
+        "path": "libcfg_if-07df6397265324b5.rlib",
+        "sha256": "09759af2fbd524549855c8f4d0b4e6aae0943800570bfc05a6b1d21ad8f01689"
+      },
+      {
+        "path": "libcfg_if-07df6397265324b5.rmeta",
+        "sha256": "a59a4aa415bf534d12a560271e075bdd58554b5a3b0a927c8243a4bf3b646f8b"
+      },
+      {
+        "path": "libcompiler_builtins-2ed6bcec3dc0d7cd.rlib",
+        "sha256": "1534cc7d9a81a2d7335002fe182700d8071bb07f278b10bfdf73698c63d9171e"
+      },
+      {
+        "path": "libcompiler_builtins-2ed6bcec3dc0d7cd.rmeta",
+        "sha256": "ee97d0f0e97e0043418ca7096c075fffe570784e3a50d03e8d53e35d7b07500d"
+      },
+      {
+        "path": "libcore-f6424e2a73a82364.rlib",
+        "sha256": "0109ca0b94f066ad416eaee87e703f64ba43f2b8088411cd8e4582c66bddd3ae"
+      },
+      {
+        "path": "libcore-f6424e2a73a82364.rmeta",
+        "sha256": "6c571933beeadb1fe01589c1635401fc9ea113feeb252fd3a5a961f3da96e38a"
+      },
+      {
+        "path": "libgetopts-84267a251a04b0b8.rlib",
+        "sha256": "2fd637d04e2d392791daeb15a0f2d33756f5ab8b95005ae13b386a320290d150"
+      },
+      {
+        "path": "libgetopts-84267a251a04b0b8.rmeta",
+        "sha256": "954d2aa4a46577fdcf680b2bf289ea7f103f5694448845a01372218386dbdf7a"
+      },
+      {
+        "path": "libgimli-b0aa383c4e856b42.rlib",
+        "sha256": "bb1b917c48a6fdf8587cc9c5ffc60f41ad036df6d2ab9a7d83014e00cf76437f"
+      },
+      {
+        "path": "libgimli-b0aa383c4e856b42.rmeta",
+        "sha256": "18f6154a94a7d2ada6e7f62f6c4f62f7b3d2418acd2df7e5b8a6146cbd65c6fd"
+      },
+      {
+        "path": "libhashbrown-682c7e67a535639e.rlib",
+        "sha256": "b0f26b9422927095ba73bceff86db39a4293f8efe86a32018df7242f47970176"
+      },
+      {
+        "path": "libhashbrown-682c7e67a535639e.rmeta",
+        "sha256": "0ddc23bfd21a3e3785c4ddae7a5893fa9bcb81a171117ae78542b193f927c244"
+      },
+      {
+        "path": "liblibc-ab5aaf76c0a19590.rlib",
+        "sha256": "c13acec74fb5d15b8a5ae814b44e6aa4de96b50f4185e71d68ce9ed9b5488050"
+      },
+      {
+        "path": "liblibc-ab5aaf76c0a19590.rmeta",
+        "sha256": "8f896003adad143313d40889a995b39b3358c9fefd9e83424bffe9d41e260cf3"
+      },
+      {
+        "path": "libmemchr-ac27bb7878c50dff.rlib",
+        "sha256": "5b583618a079dd3c8462cab42022987e2be3cd181f576031d59b5c1c369b4c12"
+      },
+      {
+        "path": "libmemchr-ac27bb7878c50dff.rmeta",
+        "sha256": "65710d4a69b7999f3ce7d98d92ee985a7dfe11431ad8f2ab1739c6094d3ddb9f"
+      },
+      {
+        "path": "libminiz_oxide-bf2ffd477a7b3520.rlib",
+        "sha256": "a8234ff584ff6c0de9c40cded452fbb02ea63fa49727477ec844b47d93c4c0cc"
+      },
+      {
+        "path": "libminiz_oxide-bf2ffd477a7b3520.rmeta",
+        "sha256": "37343746e0c6e93ee5572a50a82bd25fbb769e1d534e53ae20417443cf808c07"
+      },
+      {
+        "path": "libobject-4e2bb69cf71c1fc9.rlib",
+        "sha256": "d3b932eb8be2ec720288f96b90b9a7647f5772cc8f1f87f82b2972f2886b4a05"
+      },
+      {
+        "path": "libobject-4e2bb69cf71c1fc9.rmeta",
+        "sha256": "8a96c4dffb313b78907d111e3d57d6f7dce324567ffdddf8aa781d244c785560"
+      },
+      {
+        "path": "libpanic_abort-2037ef3917ebdbfb.rlib",
+        "sha256": "f39d6bd97e2219ba09490d60c6286c4d48c234177ad37747b5956f1bcfd6ae6b"
+      },
+      {
+        "path": "libpanic_abort-2037ef3917ebdbfb.rmeta",
+        "sha256": "050827d38cafd88da898545d598101c5eeb26ee112f60a44ba68df3a053b96d7"
+      },
+      {
+        "path": "libpanic_unwind-3047639073199b33.rlib",
+        "sha256": "581d3f165066ef43946dfe0ca51400f528d3092d671cc5f3741403cf6ea15e1e"
+      },
+      {
+        "path": "libpanic_unwind-3047639073199b33.rmeta",
+        "sha256": "99cffefe77aff6237023b9369be6fd8fe5bd8cea80e1ca19670fab14369d94ed"
+      },
+      {
+        "path": "libproc_macro-42fc9ccd74edfc37.rlib",
+        "sha256": "4b40c89ed891188c493f409a077e43d102447ed9789b2d5dedc6c10e3ab6d7de"
+      },
+      {
+        "path": "libproc_macro-42fc9ccd74edfc37.rmeta",
+        "sha256": "0e75b6df6cd0346145621bb1a8c74db4ddc8a89ae3e555f6fe1558455438e106"
+      },
+      {
+        "path": "libprofiler_builtins-65d0c0b3d2f287d2.rlib",
+        "sha256": "7c7f041fc00379c2caf8930dcd8c472835f9983279886d1532e8172f3be72509"
+      },
+      {
+        "path": "libprofiler_builtins-65d0c0b3d2f287d2.rmeta",
+        "sha256": "66d8798753c0298cfeef3a25fecc1c54fa77243a27e55277c7e5da31dd7d9ae8"
+      },
+      {
+        "path": "librustc_demangle-a497b829a485bc9b.rlib",
+        "sha256": "27fff580a610359e4f387e069132159c6d92ec4a4b466149496198781caf8be5"
+      },
+      {
+        "path": "librustc_demangle-a497b829a485bc9b.rmeta",
+        "sha256": "cf85685e105cf50d9ebac21d614d336918c97eef136f9ee061f73a2f8e003f2a"
+      },
+      {
+        "path": "librustc_literal_escaper-1b1742c0d88ca0c1.rlib",
+        "sha256": "ca6613c78db39ec0cf8fdc3e83bbcfef2813d6aad1b947b9b9961a2a6929364e"
+      },
+      {
+        "path": "librustc_literal_escaper-1b1742c0d88ca0c1.rmeta",
+        "sha256": "897dae0128af9e3877093164befe6ba96ce76091264ca1283dab9334effa0462"
+      },
+      {
+        "path": "librustc_std_workspace_alloc-a177c0db2590b215.rlib",
+        "sha256": "34004e5067b5f369d9ad9d8c7f5a40642421bfd85550c74f01741552260271c7"
+      },
+      {
+        "path": "librustc_std_workspace_alloc-a177c0db2590b215.rmeta",
+        "sha256": "0cc15738a837714e4f557a77a0c2a78347d37a2c22b2bee9a9af5525a9c5d9c1"
+      },
+      {
+        "path": "librustc_std_workspace_core-a5f44a151e04d513.rlib",
+        "sha256": "730f535c85d98c20f3c6eec9f71091738ac4df705507702b507b3050c0097876"
+      },
+      {
+        "path": "librustc_std_workspace_core-a5f44a151e04d513.rmeta",
+        "sha256": "0503927f682456be6e25a8ed4ab052e7e3ffc711d783e2fb6ce67096b4556130"
+      },
+      {
+        "path": "librustc_std_workspace_std-275dc04f4c7ff4f3.rlib",
+        "sha256": "87dadbd8eb9649e2cd0b683b6740eb4bdddf22a83b6050732cb2f2580809a4f0"
+      },
+      {
+        "path": "librustc_std_workspace_std-275dc04f4c7ff4f3.rmeta",
+        "sha256": "2276c6a0fd605546cb83dfadcf6825d74c20ba5e98946185b67ecd1d4ebd6422"
+      },
+      {
+        "path": "libstd-b77c5b484b975315.rlib",
+        "sha256": "0559b363824b3dca121262118b56d1dfc533a3bfd9c4ed63bdf6389d7054e582"
+      },
+      {
+        "path": "libstd-b77c5b484b975315.rmeta",
+        "sha256": "bceabf39485459c99611deb972fb1b9e0e32956e9bbf904bf318e15f734638bd"
+      },
+      {
+        "path": "libstd-b77c5b484b975315.so",
+        "sha256": "ea61ea2a2be464969ed9f8f49304ded0c486d8c7c32d18b3c233c30e2eeaefd8"
+      },
+      {
+        "path": "libstd_detect-a0bb98b2dff65e9f.rlib",
+        "sha256": "80f904582d39f36fbb8e1f140adc2a19a94ea007e9ce6405cd522017a2805afa"
+      },
+      {
+        "path": "libstd_detect-a0bb98b2dff65e9f.rmeta",
+        "sha256": "21101352017740342ff0adaa7c8b385266cf2fc4b7f623b313597d99cd6e9974"
+      },
+      {
+        "path": "libsysroot-a45c3660192746e1.rlib",
+        "sha256": "962f723049220bf470f1a9775d3bd888b3b848fc3b8aa39c800f58887cca23f9"
+      },
+      {
+        "path": "libsysroot-a45c3660192746e1.rmeta",
+        "sha256": "b81952408b18a59fd95d9bc2966c157016e514e9802573b2b321f151fac360bc"
+      },
+      {
+        "path": "libtest-8b926581f0b25cd4.rlib",
+        "sha256": "fd0ecf9dbfaee2d2049f06b396e7b196036120543b7902b865c2eda1bec4d4d9"
+      },
+      {
+        "path": "libtest-8b926581f0b25cd4.rmeta",
+        "sha256": "03650bad82f8e4e4510ef3cff30577e07e0db48a25f83b148af347cc49696d0f"
+      },
+      {
+        "path": "libunwind-6ccb7401796fb634.rlib",
+        "sha256": "37e30aa712f9bf7998b858147c8806c6fb55f6e00d3ffd8064d769a8b94dc094"
+      },
+      {
+        "path": "libunwind-6ccb7401796fb634.rmeta",
+        "sha256": "c0be62fe079e760e943cf22e0805e50ee7c67d488aa14fbdb8c64627bd4e378f"
+      }
+    ]
+  },
+  "compilerBuiltinsRlib": {
+    "path": "libcompiler_builtins-2ed6bcec3dc0d7cd.rlib",
+    "sha256": "1534cc7d9a81a2d7335002fe182700d8071bb07f278b10bfdf73698c63d9171e",
+    "compilerRtCObjectCount": 170,
+    "spdxCounts": {
+      "Apache-2.0 WITH LLVM-exception": 168,
+      "MIT AND University of Illinois Open Source License": 2
+    }
+  },
+  "provenanceNotes": "Koji build/buildroot and package NEVRAs recorded from R1/R2 investigation. Static target runtime and compiler_rt license/source bytes are independently hash checked. Compiler-rt is a build-time source of selected archive members; the whole compiler-rt package is not represented as an MNO runtime dependency.",
+  "libraryCargoLockSha256": "45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29"
+}

@@ -4,7 +4,7 @@ Initial implementation scope: macOS arm64 release packaging, issue #14 prerequis
 
 ## Reproduce
 
-From `app/`, using Node/npm from CI and **Rust 1.99.1**:
+On Apple Silicon macOS, run from `app/` using Node/npm from CI and the reviewed **Rust 1.100.0** release toolchain:
 
 ```sh
 npm ci
@@ -13,8 +13,9 @@ cargo install cargo-about --version 0.9.3 --locked --features cli
 npm run build
 npm run notices:generate
 npm run notices:validate
-npm run tauri build -- --bundles app
-npm run notices:validate -- 'src-tauri/target/release/bundle/macos/My Nature Observations.app'
+macos_target=aarch64-apple-darwin
+npm run tauri build -- --target "$macos_target" --bundles app
+npm run notices:validate -- "src-tauri/target/$macos_target/release/bundle/macos/My Nature Observations.app"
 ```
 
 The Tauri `beforeBuildCommand` builds the client and generates/validates notices automatically. Generation requires build-time network access when locked Cargo sources or metadata dependencies are not cached. `cargo about generate` deliberately does not use `--offline`: the preceding target-specific fetch does not necessarily populate every package needed while Cargo resolves metadata (including other-platform packages). `--locked` remains mandatory, so downloads cannot change dependency versions. Offline operation applies to viewing the packaged notices and local source archives, not to generating them. It does not install a runtime service. `cargo-about` **0.9.3** is checked exactly; Vite and other npm build tools come from `package-lock.json`. Cargo resolution uses `--locked`, the explicit `aarch64-apple-darwin` target and the release `tauri/custom-protocol` feature. Build dependencies are conservatively included; development/test dependencies are excluded. This deliberately includes some components whose code does not survive final linking.
@@ -47,9 +48,15 @@ Fail on unresolved expressions, missing mandatory texts/notices, lost text, gene
 
 ## Rust runtime and native components
 
-`native.json` pins Rust **1.99.1**, source commit **58cf8f9c35b355199727627d07ae34a4e2846d67**, and the matching `library/Cargo.lock`. Evidence includes the installed MIT/Apache/COPYRIGHT files, `COPYRIGHT-library.html`, Unicode license, matching compiler-builtins/libm terms (including LLVM exception), and license/NOTICE files from checksum-verified registry sources corresponding to installed std rlibs. The compiler version and commit are checked at generation. The installed copyright inventory's limited external-component section is supplemented by this source evidence; an unavailable generated report is not required.
+`native.json` and `native.windows.json` pin official Rust **1.100.0**, upstream commit **0ef1bc386059596dada8fb65b50425aab2ea637a**, Cargo 1.100.0 and their matching source/runtime evidence. Their upstream `library/Cargo.lock` is stored unchanged; its SHA-256 is `45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29`. The complete upstream `COPYRIGHT-library.html` is retained and hash checked. Existing byte-identical MIT, Apache, COPYRIGHT, compiler-builtins/libm and Unicode notices are reused. Windows-specific loader, MSVC and installer evidence remains unchanged.
 
-The runtime evidence is conservative, not a claim that every source object is linked. When changing Rust, review the new source lock, linked runtime and license files together; do not just update the version string. For new evidence: record the exact source URL/commit or installed file, store the unchanged bytes by SHA-256, and record the package archive checksum where applicable. Never edit upstream text to remove inconvenient terms.
+The official profile is verified against the signed Rustup toolchain selection, exact rustc and Cargo identities, target triple, and a canonical inventory of every regular file in `rustc --print target-libdir`. Each relative, slash-normalized filename and file SHA-256 participates in a sorted path/NUL/hash/newline digest. This catches missing, changed and unexpected runtime files without relying on installation paths. Release packaging rejects compiler wrappers and sets `RUSTC` to the verified compiler before invoking Tauri, so the checked compiler is also the compiler Cargo uses. The wrapper reconciles explicit Tauri/Cargo targets, target environment variables and Cargo `build.target`; they must all identify the reviewed native target. It rejects alternate Rust `--sysroot` flags from environment, Cargo configuration or forwarded build arguments, and rejects `-Z build-std`. Other Rust flags remain available when they do not replace the reviewed runtime.
+
+`native.fedora.json` is a distinct, narrowly approved Fedora 45 x86_64 profile. It requires the exact Fedora Rust, Cargo and `rust-std-static` RPMs and source RPM provenance recorded for Koji build 3141651/buildroot 72487474, verifies RPM file digests, and checks the same canonical runtime inventory method. It also checks the Fedora-built compiler_builtins archive and the profile's compiler-rt 23.1.5-2.fc45 source identity. The full compiler-rt 23.1.5 license and CREDITS attribution are included in Fedora notices regardless of which builtins the final linker selects. compiler-rt was a build-time source for selected objects in Rust's static compiler_builtins archive; this notice does not claim the entire compiler-rt package is distributed with MNO. The two MIT/NCSA objects and 168 Apache-2.0-with-LLVM-exception objects are recorded in the verified inventory. The installed llvm-libs 23.1.6 is not used as substitute evidence.
+
+Only the official Rustup profile is approved on macOS arm64 and Windows x64, and on Linux systems whose runtime matches its official archive. Fedora RPM is approved only on Fedora 45 x86_64 GNU. Other distribution builds, including Homebrew, stop until their runtime provenance and package contents are reviewed. The new shared release baseline remains a candidate until CI and package verification complete. The frozen Windows RC1 procedure continues to use Rust 1.99.1 for its older source revision.
+
+The runtime evidence is conservative, not a claim that every source object is linked. When changing Rust, compare the new source lock, upstream notices and runtime inventories with the approved profile; review changed components and reuse only byte-identical prior evidence. Record exact source revisions, package provenance, archive/runtime hashes and applicable targets. Never edit upstream text to remove inconvenient terms. A new Fedora package revision is not automatically accepted: recheck its Koji/source RPM provenance and runtime inventory, then reuse existing legal texts only if their bytes and applicability are unchanged. Keep a negative test for unknown distribution profiles and changed runtime files.
 
 SQLite's embedded copyright disclaimer/blessing is preserved alongside libsqlite3-sys's MIT binding license. macOS frameworks (including AppKit/WebKit) are OS-provided dynamic dependencies, not bundled copies. The old, unused Svelte/Tauri/Vite template SVGs have been removed from public assets; the favicon now comes from the already approved MNO icon. Leaflet's bundled images/CSS are covered with its BSD-2-Clause material. MNO's owner-provided icon remains project artwork, not relabeled third-party art.
 
@@ -66,7 +73,7 @@ CI keeps the existing quality checks and adds a macOS notice/package job with th
 Remaining before public release:
 
 - About MNO now provides offline notice access and the project MIT text; see the [Settings review and packaged manual acceptance](MNO_Settings_About_MNO.md). #14 stays open for review/acceptance.
-- Windows x64 has a separately reviewed native inventory and packaged-notice validation for internal NSIS builds. Verify the exact public candidate as described in the [C10 distribution review](MNO_C10_Windows_Installation_Data_Preservation_Review.md#c10c-distribution-readiness). Linux packaging still needs a reviewed target inventory before the generator can support it.
+- Windows x64 has a separately reviewed native inventory and packaged-notice validation for internal NSIS builds. Verify the exact public candidate as described in the [C10 distribution review](MNO_C10_Windows_Installation_Data_Preservation_Review.md#c10c-distribution-readiness). Fedora 45 has a reviewed toolchain/runtime notices profile; the candidate release baseline remains under verification until its CI and package checks pass.
 - Future dependency/toolchain updates require regenerating and reviewing changes, including new NOTICE files, assets, source obligations and version-specific exceptions. This process is not a general legal certification or signing/notarization approval.
 - Manual acceptance: copy the packaged `notices/` folder to an offline location, open HTML, inspect representative MIT/Apache, Leaflet BSD, ring, CDLA and compiler-builtins entries, and expand an MPL source archive. Verify future About navigation separately.
 

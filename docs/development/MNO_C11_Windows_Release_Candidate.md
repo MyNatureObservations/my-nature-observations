@@ -54,6 +54,12 @@ npm.cmd --version
 cargo about --version
 ```
 
+This frozen RC1 source revision remains paired with Rust 1.99.1 and upstream
+compiler commit `58cf8f9c35b355199727627d07ae34a4e2846d67`. The current CI
+release baseline is a separate candidate; the `windows-rc1` job has its own
+1.99.1 environment pin and checks both version and compiler commit before
+building this older source.
+
 If needed, install the pinned notice generator with
 `cargo install cargo-about --version 0.9.3 --locked --features cli`.
 From the checkout, build locally:

@@ -21,18 +21,56 @@ the problem. Avoid abstractions and rewrites without a demonstrated need.
 
 ## Start and build
 
-From `app/`:
+On Apple Silicon macOS, run from `app/`:
 
 ```sh
 npm run tauri dev
-npm run tauri build -- --bundles app
+npm run tauri build -- --target aarch64-apple-darwin --bundles app
 ```
 
 The first command automatically applies `src-tauri/tauri.dev.conf.json`. The second
-builds Production using the shared base configuration. No environment variable
+builds Production using the shared base configuration and writes
+`app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/My Nature Observations.app`. No environment variable
 is needed for normal development. `tauri dev --release` and `tauri build --debug`
 also receive the DEV overlay. The wrapper appends it after caller configuration
 arguments and before arguments forwarded to the application.
+
+## Release Rust baseline
+
+Rust 1.100.0 is the candidate shared release baseline, pinned to upstream commit
+`0ef1bc386059596dada8fb65b50425aab2ea637a`. The offline notices generator
+recognizes the official Rustup profile on the reviewed macOS arm64, Windows x64
+and Linux x64 GNU targets. Fedora 45 x86_64 GNU has a separate profile bound to
+the reviewed Fedora RPM/source-RPM provenance and exact target-runtime inventory.
+The generator checks rustc, Cargo and runtime files, rejects compiler wrappers,
+and the Tauri wrapper passes the checked compiler to Cargo through `RUSTC`.
+It also pins `CARGO`, `CARGO_BUILD_TARGET` and the toolchain binary directory
+for the Tauri and Cargo subprocesses.
+Unknown or changed toolchains stop release packaging. Homebrew is not an
+approved release profile yet.
+
+Release builds support the reviewed native target for the selected profile.
+Explicit Tauri or forwarded Cargo `--target` options, `TAURI_ENV_TARGET_TRIPLE`,
+`CARGO_BUILD_TARGET` and Cargo `build.target` settings must agree. Release
+preflight rejects Rust flags or Cargo configuration that pass an alternate
+`--sysroot`, and rejects Cargo `-Z build-std`, because either can replace the
+runtime represented by the checked inventory. Ordinary flags such as target
+CPU tuning remain allowed. Cross-target release builds and alternate Rust
+sysroots require a separately reviewed profile before use.
+
+Keep the frozen Windows 0.1.0 RC1 job on Rust 1.99.1 because it checks out and
+builds the older RC1 source revision. Its job-local Rust pin overrides the
+current global CI pin and its compiler version/commit are asserted explicitly.
+Do not apply the current source baseline to that historical build.
+
+For a future Rust update, compare the new upstream library lock, license and
+copyright material, target runtime inventory, and each approved distribution's
+provenance with the current evidence. Reuse unchanged evidence only after
+byte-level checksum confirmation. Add positive profile tests and negative tests
+for unknown provenance, target/version mismatch, and missing, modified or extra
+runtime files. Keep package inspection as the final check for what is actually
+distributed. The 1.100.0 baseline remains a candidate until its CI and package
+verification are complete.
 
 ## macOS v0.1 deployment baseline and test policy — 2026-11-02
 

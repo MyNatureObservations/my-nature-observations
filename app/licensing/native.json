@@ -1,93 +1,94 @@
 {
-  "rustVersion": "1.99.1",
-  "rustCommit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+  "rustVersion": "1.100.0",
+  "rustCommit": "0ef1bc386059596dada8fb65b50425aab2ea637a",
   "targets": ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"],
   "sourceLock": {
-    "file": "evidence/53d9ccff0c906de434b65af90d5c30063894b940fc839261f1fb06ef2e69e3d3.txt",
-    "sha256": "53d9ccff0c906de434b65af90d5c30063894b940fc839261f1fb06ef2e69e3d3"
+    "file": "evidence/45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29.txt",
+    "sha256": "45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29",
+    "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/library/Cargo.lock"
   },
   "components": [
     {
       "name": "Rust standard library \u2014 LICENSE-MIT",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "MIT",
       "notices": [
         {
           "file": "evidence/b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1.txt",
           "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/LICENSE-MIT"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/LICENSE-MIT"
         }
       ]
     },
     {
       "name": "Rust standard library \u2014 LICENSE-APACHE",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "Apache-2.0",
       "notices": [
         {
           "file": "evidence/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt",
           "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/LICENSE-APACHE"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/LICENSE-APACHE"
         }
       ]
     },
     {
       "name": "Rust standard library \u2014 COPYRIGHT",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "MIT OR Apache-2.0",
       "notices": [
         {
           "file": "evidence/172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af.txt",
           "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/COPYRIGHT"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/COPYRIGHT"
         }
       ]
     },
     {
       "name": "Rust standard library copyright inventory",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "MIT OR Apache-2.0",
       "notices": [
         {
-          "file": "evidence/e865f7bd5018634399d00f92f049ccfa84a4c1d60c2483d1a81eb63a5038d659.txt",
-          "sha256": "e865f7bd5018634399d00f92f049ccfa84a4c1d60c2483d1a81eb63a5038d659",
-          "origin": "Installed Rust 1.99.1 COPYRIGHT-library.html; source commit 58cf8f9c35b355199727627d07ae34a4e2846d67"
+          "file": "evidence/626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799.html",
+          "sha256": "626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799",
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/COPYRIGHT-library.html"
         }
       ]
     },
     {
       "name": "Rust runtime \u2014 library/compiler-builtins/LICENSE.txt",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "MIT AND Apache-2.0 WITH LLVM-exception",
       "notices": [
         {
           "file": "evidence/ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b.txt",
           "sha256": "ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/library/compiler-builtins/LICENSE.txt"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/library/compiler-builtins/LICENSE.txt"
         }
       ]
     },
     {
       "name": "Rust runtime \u2014 library/compiler-builtins/libm/LICENSE.txt",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "MIT",
       "notices": [
         {
           "file": "evidence/3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7.txt",
           "sha256": "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/library/compiler-builtins/libm/LICENSE.txt"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/library/compiler-builtins/libm/LICENSE.txt"
         }
       ]
     },
     {
       "name": "Rust Unicode data",
-      "version": "1.99.1",
+      "version": "1.100.0",
       "expression": "Unicode-3.0",
       "notices": [
         {
           "file": "evidence/f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443.txt",
           "sha256": "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443",
-          "origin": "https://raw.githubusercontent.com/rust-lang/rust/58cf8f9c35b355199727627d07ae34a4e2846d67/LICENSES/Unicode-3.0.txt"
+          "origin": "https://raw.githubusercontent.com/rust-lang/rust/0ef1bc386059596dada8fb65b50425aab2ea637a/LICENSES/Unicode-3.0.txt"
         }
       ]
     },
@@ -328,5 +329,10 @@
       ]
     }
   ],
-  "scope": "Conservative std/runtime source dependencies from the pinned Rust toolchain; not a claim that every object survives linking."
+  "scope": "Conservative std/runtime source dependencies from the pinned Rust toolchain; not a claim that every object survives linking.",
+  "toolchainProfile": "official-rustup",
+  "toolchainEvidence": {
+    "file": "evidence/af4a49be5da26d2b38bb28159c31b58f75c5931a789381711da742ad9af0697a.json",
+    "sha256": "af4a49be5da26d2b38bb28159c31b58f75c5931a789381711da742ad9af0697a"
+  }
 }

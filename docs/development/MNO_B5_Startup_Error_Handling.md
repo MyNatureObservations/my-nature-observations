@@ -79,10 +79,12 @@ release test app with an unused identifier, for example:
 Replace UNIQUE with a unique alphanumeric suffix. From `app/` run:
 
 ```sh
-npm run tauri build -- --bundles app --config /absolute/path/to/test.conf.json
+npm run tauri build -- --target aarch64-apple-darwin --bundles app --config /absolute/path/to/test.conf.json
 ```
 
-Copy only the new bundle to a new test-artifact folder. For local macOS testing,
+Copy the new `MNO B5 Startup Test.app` from
+`app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/` to a new
+test-artifact folder. For local macOS testing,
 ad hoc sign that copy and verify it, as documented for the isolated RC process.
 Do not modify Gatekeeper policy or replace any installed app. Release builds ignore
 MNO_TEST_DATA_DIR, so the unique build identity is required for isolation.
