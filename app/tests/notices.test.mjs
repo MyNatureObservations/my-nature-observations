@@ -6,7 +6,9 @@ import { readFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, copyFileSy
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { assertTarget, validateNative, satisfies, assertText, digest, reviewedException, evidence, escapeHtml, validateBundle } from '../scripts/notices/policy.mjs';
+import { assertTarget, validateNative, satisfies, assertText, digest, reviewedException, evidence, escapeHtml, validateBundle, runtimeInventory, assertRuntimeInventory } from '../scripts/notices/policy.mjs';
+import { assertProfileFacts, assertFedoraNoticeEvidence, assertNativeProfileEvidence, assertNoAlternativeSysroot, resolveReleaseTarget } from '../scripts/notices/toolchain-profile.mjs';
+import { prepareTauriRelease, runTauriCommand } from '../scripts/tauri.mjs';
 
 test('SPDX alternatives, conjunctions, nesting and exceptions keep their meaning', () => {
   assert.equal(satisfies('MIT OR Apache-2.0', ['MIT']), true);
@@ -16,6 +18,7 @@ test('SPDX alternatives, conjunctions, nesting and exceptions keep their meaning
   assert.equal(satisfies('MIT AND Apache-2.0 WITH LLVM-exception', ['MIT','Apache-2.0']), false);
   assert.equal(satisfies('MIT AND Apache-2.0 WITH LLVM-exception', ['MIT','Apache-2.0 WITH LLVM-exception']), true);
   assert.equal(satisfies('MIT/Apache-2.0', ['MIT']), true);
+  assert.equal(satisfies('Apache-2.0 WITH LLVM-exception AND MIT AND NCSA', ['Apache-2.0 WITH LLVM-exception','MIT','NCSA']), true);
   for (const expr of ['', 'MIT OR', 'MIT unknown', 'MIT OR Unknown', '(MIT']) assert.throws(() => satisfies(expr, ['MIT']));
 });
 test('real upstream omissions are reviewed without invented attribution', () => {
@@ -128,6 +131,159 @@ test('Linux x64 uses the shared Rust evidence and rejects unreviewed targets', (
     assert.throws(() => assertTarget(...args));
   }
   assert.throws(() => validateNative(native, 'x86_64-unknown-linux-musl'));
+});
+
+test('Rust runtime inventory is canonical, complete and detects changes', () => fixture(root => {
+  mkdirSync(resolve(root, 'nested'));
+  writeFileSync(resolve(root, 'z.rlib'), 'z runtime');
+  writeFileSync(resolve(root, 'nested/a.rmeta'), 'a metadata');
+  const first = runtimeInventory(root), second = runtimeInventory(root);
+  assert.deepEqual(first, second);
+  assert.deepEqual(first.files.map(f => f.path), ['nested/a.rmeta', 'z.rlib']);
+  assert.doesNotThrow(() => assertRuntimeInventory(first, second));
+  writeFileSync(resolve(root, 'nested/a.rmeta'), 'modified metadata');
+  assert.throws(() => assertRuntimeInventory(runtimeInventory(root), first), /Unreviewed Rust target runtime/);
+  writeFileSync(resolve(root, 'nested/a.rmeta'), 'a metadata');
+  writeFileSync(resolve(root, 'extra.so'), 'unexpected');
+  assert.throws(() => assertRuntimeInventory(runtimeInventory(root), first), /Unreviewed Rust target runtime/);
+  rmSync(resolve(root, 'extra.so'));
+  rmSync(resolve(root, 'nested/a.rmeta'));
+  assert.throws(() => assertRuntimeInventory(runtimeInventory(root), first), /Unreviewed Rust target runtime/);
+}));
+
+test('official and Fedora Rust 1.100 profiles require reviewed runtime and provenance', () => {
+  const evidenceDir = new URL('../licensing/evidence/', import.meta.url);
+  const official = JSON.parse(readFileSync(new URL('af4a49be5da26d2b38bb28159c31b58f75c5931a789381711da742ad9af0697a.json', evidenceDir)));
+  const fedora = JSON.parse(readFileSync(new URL('4d000e16bf5089dc9c49174e2bee1517055b308c4dc81d37a48bd4a6b4590f33.json', evidenceDir)));
+  const nativeOfficial = JSON.parse(readFileSync(new URL('../licensing/native.json', import.meta.url)));
+  const rust = (target, release = '1.100.0', commit = '0ef1bc386059596dada8fb65b50425aab2ea637a', host = target) => `rustc 1.100.0\nbinary: rustc\ncommit-hash: ${commit}\nhost: ${host}\nrelease: ${release}\n`;
+  const cargo = target => `cargo 1.100.0 (3acc79c0c841844675bc53a605922dbfc441e750 2026-10-28)\nrelease: 1.100.0\ncommit-hash: 3acc79c0c841844675bc53a605922dbfc441e750\nhost: ${target}\n`;
+  const officialTarget = 'x86_64-unknown-linux-gnu';
+  assert.doesNotThrow(() => assertNativeProfileEvidence(nativeOfficial, official, officialTarget));
+  assert.throws(() => assertNativeProfileEvidence({...nativeOfficial,sourceLock:{...nativeOfficial.sourceLock,sha256:'0'.repeat(64)}}, official, officialTarget), /registry does not match/);
+  assert.doesNotThrow(() => assertProfileFacts({ profile:'official-rustup', evidence:official, target:officialTarget, rustc:rust(officialTarget), cargo:cargo(officialTarget), inventory:official.targets[officialTarget].inventory, provenance:{activeToolchain:`1.100.0-${officialTarget}`,rustupRustc:true,rustupCargo:true} }));
+  const fedoraProvenance = {distribution:'fedora:45:x86_64',rustPackage:fedora.rust.package,rustSourceRpm:fedora.rust.sourceRpm,cargoPackage:fedora.cargo.package,cargoSourceRpm:fedora.cargo.sourceRpm,stdPackage:fedora.rustStd.package,kojiBuildId:fedora.koji.rustBuildId,buildrootId:fedora.koji.buildrootId};
+  assert.doesNotThrow(() => assertProfileFacts({ profile:'fedora-rpm', evidence:fedora, target:fedora.target, rustc:rust(fedora.target), cargo:cargo(fedora.target), inventory:fedora.runtimeInventory, provenance:fedoraProvenance }));
+  assert.throws(() => assertProfileFacts({ profile:'unreviewed', evidence:official, target:officialTarget, rustc:rust(officialTarget), cargo:cargo(officialTarget), inventory:official.targets[officialTarget].inventory, provenance:{} }), /Unapproved/);
+  for (const wrongRustc of [rust(officialTarget, '1.99.1'), rust(officialTarget, '1.100.0', 'changed'), rust(officialTarget, '1.100.0', '0ef1bc386059596dada8fb65b50425aab2ea637a', 'aarch64-apple-darwin')]) assert.throws(() => assertProfileFacts({ profile:'official-rustup', evidence:official, target:officialTarget, rustc:wrongRustc, cargo:cargo(officialTarget), inventory:official.targets[officialTarget].inventory, provenance:{activeToolchain:`1.100.0-${officialTarget}`,rustupRustc:true,rustupCargo:true} }));
+  assert.throws(() => assertProfileFacts({ profile:'official-rustup', evidence:official, target:officialTarget, rustc:rust(officialTarget), cargo:cargo(officialTarget).replace('release: 1.100.0','release: 1.99.1'), inventory:official.targets[officialTarget].inventory, provenance:{activeToolchain:`1.100.0-${officialTarget}`,rustupRustc:true,rustupCargo:true} }));
+  assert.throws(() => assertProfileFacts({ profile:'fedora-rpm', evidence:fedora, target:fedora.target, rustc:rust(fedora.target), cargo:cargo(fedora.target), inventory:fedora.runtimeInventory, provenance:{...fedoraProvenance,kojiBuildId:0} }), /provenance/);
+  const changed = {...official.targets[officialTarget].inventory, sha256:'0'.repeat(64)};
+  assert.throws(() => assertProfileFacts({ profile:'official-rustup', evidence:official, target:officialTarget, rustc:rust(officialTarget), cargo:cargo(officialTarget), inventory:changed, provenance:{activeToolchain:`1.100.0-${officialTarget}`,rustupRustc:true,rustupCargo:true} }), /Unreviewed Rust target runtime/);
+});
+
+test('Fedora compiler-rt profile requires exact source and both legal notices', () => {
+  const native = JSON.parse(readFileSync(new URL('../licensing/native.fedora.json', import.meta.url)));
+  const fedora = JSON.parse(readFileSync(new URL('../licensing/evidence/4d000e16bf5089dc9c49174e2bee1517055b308c4dc81d37a48bd4a6b4590f33.json', import.meta.url)));
+  assert.equal(assertTarget('linux', 'x64', 'x86_64-unknown-linux-gnu', 'fedora-rpm'), 'native.fedora.json');
+  assert.throws(() => assertTarget('darwin', 'arm64', 'aarch64-apple-darwin', 'fedora-rpm'));
+  assert.doesNotThrow(() => validateNative(native, native.target));
+  assert.doesNotThrow(() => assertFedoraNoticeEvidence(native, fedora));
+  assert.throws(() => validateNative({...native,components:native.components.filter(c=>c.name!=='Rust standard library copyright inventory')},native.target), /mandatory Rust license evidence/);
+  assert.throws(() => assertFedoraNoticeEvidence({...native,sourceLock:{...native.sourceLock,sha256:'0'.repeat(64)}}, fedora), /registry does not match/);
+  const compilerRt = native.components.find(c => c.name === 'Fedora compiler-rt builtins source attribution');
+  for (const notices of [compilerRt.notices.slice(0, 1), compilerRt.notices.map(n => ({...n, sha256:'0'.repeat(64)}))]) {
+    const changed = {...native, components:native.components.map(c => c === compilerRt ? {...c, notices} : c)};
+    assert.throws(() => assertFedoraNoticeEvidence(changed, fedora), /license or attribution/);
+  }
+  assert.throws(() => assertFedoraNoticeEvidence(native, {...fedora, compilerRt:{...fedora.compilerRt,sourceTag:'llvmorg-23.1.6'}}), /provenance/);
+  assert.throws(() => assertFedoraNoticeEvidence(native, {...fedora, compilerBuiltinsRlib:{...fedora.compilerBuiltinsRlib,compilerRtCObjectCount:169}}), /attribution inventory/);
+});
+
+test('Tauri release preflight binds implicit and explicit targets to the verified toolchain', async () => {
+  const hostTarget = ({darwin:'aarch64-apple-darwin',win32:'x86_64-pc-windows-msvc',linux:'x86_64-unknown-linux-gnu'})[process.platform];
+  assert.ok(hostTarget, 'test host must have an approved native target');
+  assert.equal(resolveReleaseTarget({args:['build'],env:{},cwd:process.cwd(),hostTarget}).target, hostTarget);
+  assert.equal(resolveReleaseTarget({args:['build','--target',hostTarget],env:{},cwd:process.cwd(),hostTarget}).target, hostTarget);
+  assert.equal(resolveReleaseTarget({args:['build','--','--target',hostTarget],env:{},cwd:process.cwd(),hostTarget}).target, hostTarget);
+  assert.throws(() => resolveReleaseTarget({args:['build','--target',hostTarget,'--','--target=other-target'],env:{},cwd:process.cwd(),hostTarget}), /Conflicting release target/);
+  assert.throws(() => resolveReleaseTarget({args:['build','--target=other-target'],env:{CARGO_BUILD_TARGET:hostTarget},cwd:process.cwd(),hostTarget}), /Conflicting release target/);
+  assert.throws(() => resolveReleaseTarget({args:['build','--','--config',`build.target=other-target`],env:{},cwd:process.cwd(),hostTarget}), /Conflicting release target/);
+
+  // Exercise the same preflight used by the executable wrapper. It performs
+  // the real local Rust/Cargo/profile verification and never launches Tauri.
+  const invoked = [], env = {...process.env};
+  await runTauriCommand(['build','--target',hostTarget,'--','--locked'], {env, run:(...args) => invoked.push(args)});
+  assert.equal(invoked.length,1);
+  assert.equal(env.CARGO_BUILD_TARGET,hostTarget);
+  assert.equal(env.TAURI_ENV_TARGET_TRIPLE,hostTarget);
+  assert.ok(env.RUSTC && env.CARGO,'wrapper exports the rustc and Cargo binaries verified by the real profile check');
+  assert.equal(env.PATH.split(process.platform === 'win32' ? ';' : ':')[0],resolve(env.CARGO,'..'));
+});
+
+test('Tauri release wrapper rejects conflicting Cargo targets before toolchain verification or build', async () => {
+  const hostTarget = ({darwin:'aarch64-apple-darwin',win32:'x86_64-pc-windows-msvc',linux:'x86_64-unknown-linux-gnu'})[process.platform];
+  let verified = false;
+  const verify = () => { verified = true; return {profile:'test',rustc:'/reviewed/bin/rustc',cargo:'/reviewed/bin/cargo'}; };
+  let launched = false;
+  const run = () => { launched = true; };
+  await assert.rejects(() => runTauriCommand(['build','--target',hostTarget,'--','--target=other'], {run,verify}), /Conflicting release target/);
+  await assert.rejects(() => runTauriCommand(['build'], {env:{...process.env,CARGO_BUILD_TARGET:'other'},run,verify}), /Conflicting release target/);
+  fixture(root => {
+    mkdirSync(resolve(root,'.cargo'),{recursive:true});
+    writeFileSync(resolve(root,'.cargo/config.toml'),'[build]\ntarget = "other"\n');
+    return assert.rejects(() => runTauriCommand(['build'], {env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,run,verify}), /Conflicting release target/);
+  });
+  fixture(root => {
+    mkdirSync(resolve(root,'src-tauri'),{recursive:true});
+    writeFileSync(resolve(root,'src-tauri/release-cargo.toml'),'[build]\ntarget = "other"\n');
+    return assert.rejects(() => runTauriCommand(['build','--','--config','release-cargo.toml'], {env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,run,verify}), /Conflicting release target/);
+  });
+  assert.equal(verified,false,'invalid target must stop before toolchain verification or Tauri launch');
+  assert.equal(launched,false);
+});
+
+test('Tauri release wrapper rejects alternative sysroots but permits ordinary rustflags', async () => {
+  const hostTarget = ({darwin:'aarch64-apple-darwin',win32:'x86_64-pc-windows-msvc',linux:'x86_64-unknown-linux-gnu'})[process.platform];
+  let verified = false;
+  let launched = false;
+  const verify = () => { verified = true; return {profile:'test',rustc:'/reviewed/bin/rustc',cargo:'/reviewed/bin/cargo'}; };
+  const run = () => { launched = true; };
+  for (const env of [
+    {RUSTFLAGS:'--sysroot=/tmp/other-rust'},
+    {CARGO_ENCODED_RUSTFLAGS:'--sysroot\x1f/tmp/other-rust'},
+    {[`CARGO_TARGET_${hostTarget.toUpperCase().replace(/-/g,'_')}_RUSTFLAGS`]:'--sysroot /tmp/other-rust'},
+    {CARGO_BUILD_RUSTFLAGS:'--sysroot=/tmp/other-rust'},
+  ]) {
+    await assert.rejects(() => runTauriCommand(['build'], {env:{...process.env,...env},verify,run}), /may override the reviewed Rust sysroot/);
+  }
+  await assert.rejects(() => runTauriCommand(['build','--','--sysroot=/tmp/other-rust'], {verify,run}), /may not override the reviewed Rust sysroot/);
+  await assert.rejects(() => runTauriCommand(['build','--','-Z','build-std'], {verify,run}), /replaces the verified standard library/);
+  await assert.rejects(() => runTauriCommand(['build','--','--config','build.rustflags=["--sysroot=/tmp/other-rust"]'], {verify,run}), /may override the reviewed Rust sysroot/);
+  assert.throws(() => prepareTauriRelease(['build','--','--config',`target.${hostTarget}.rustflags=["--sysroot=/tmp/other-rust"]`], {verify}), /may override the reviewed Rust sysroot/);
+  assert.throws(() => prepareTauriRelease(['build','--','-C','link-arg=--sysroot=/tmp/other-linker-sysroot'], {verify}), /may not override the reviewed Rust sysroot/);
+  assert.throws(() => prepareTauriRelease(['build','--','--config','unstable.build-std=true'], {verify}), /replaces the verified standard library/);
+  fixture(root => {
+    mkdirSync(resolve(root,'.cargo'),{recursive:true});
+    writeFileSync(resolve(root,'.cargo/config.toml'),'[build]\nrustflags = ["--sysroot", "/tmp/other-rust"]\n');
+    return assert.rejects(() => runTauriCommand(['build'], {env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,verify,run}), /may override the reviewed Rust sysroot/);
+  });
+  fixture(root => {
+    mkdirSync(resolve(root,'.cargo'),{recursive:true});
+    writeFileSync(resolve(root,'.cargo/config.toml'),`[target.${hostTarget}]\nrustflags = ["--sysroot=/tmp/other-rust"]\n`);
+    return assert.rejects(() => runTauriCommand(['build'], {env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,verify,run}), /may override the reviewed Rust sysroot/);
+  });
+  fixture(root => {
+    mkdirSync(resolve(root,'.cargo'),{recursive:true});
+    writeFileSync(resolve(root,'.cargo/config.toml'),`[target.'cfg(target_os = "not-a-supported-os")']\nrustflags = ["--sysroot=/tmp/other-rust"]\n`);
+    assert.doesNotThrow(() => assertNoAlternativeSysroot({env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,target:hostTarget}));
+  });
+  fixture(root => {
+    mkdirSync(resolve(root,'src-tauri'),{recursive:true});
+    writeFileSync(resolve(root,'src-tauri/release-cargo.toml'),'[build]\nrustflags = ["--sysroot=/tmp/other-rust"]\n');
+    assert.throws(() => prepareTauriRelease(['build','--','--config','release-cargo.toml'], {env:{...process.env,CARGO_HOME:resolve(root,'empty-cargo-home')},cwd:root,verify}), /may override the reviewed Rust sysroot/);
+  });
+  assert.equal(verified,false,'alternative sysroot must stop before toolchain verification or Tauri launch');
+  assert.equal(launched,false);
+
+  verified = false;
+  const allowedEnv = {...process.env,RUSTFLAGS:'-C target-cpu=native'};
+  await runTauriCommand(['build','--','--locked'], {env:allowedEnv,verify,run});
+  assert.equal(allowedEnv.TAURI_ENV_TARGET_TRIPLE,hostTarget);
+  assert.equal(verified,true);
+  assert.equal(launched,true);
+  assert.doesNotThrow(() => assertNoAlternativeSysroot({env:{...process.env,RUSTFLAGS:'-C target-cpu=native'},args:[],target:hostTarget}));
+  assert.doesNotThrow(() => prepareTauriRelease(['build','--','--locked'], {env:{...process.env,RUSTFLAGS:'-C target-cpu=native'},verify}));
 });
 
 test('packaged validation supports explicit Linux and preserves Windows and macOS entry points', () => fixture(root => {

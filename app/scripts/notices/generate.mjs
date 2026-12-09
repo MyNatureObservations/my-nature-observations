@@ -3,6 +3,7 @@ import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { assertTarget, validateNative, digest, escapeHtml as h, allowed, satisfies, assertText, evidence, reviewedException, validateBundle } from './policy.mjs';
+import { verifyReleaseToolchain, assertFedoraNoticeEvidence, assertNativeProfileEvidence } from './toolchain-profile.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const rust = resolve(app, 'src-tauri'), registry = resolve(app, 'licensing'), out = resolve(rust, 'notices');
@@ -10,15 +11,22 @@ const json = path => JSON.parse(readFileSync(path));
 const run = (program, args, cwd = rust) => execFileSync(program, args, { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const defaultTargets = { darwin: 'aarch64-apple-darwin', win32: 'x86_64-pc-windows-msvc', linux: 'x86_64-unknown-linux-gnu' };
 const target = process.env.TAURI_ENV_TARGET_TRIPLE || process.env.CARGO_BUILD_TARGET || defaultTargets[process.platform];
-const native = json(resolve(registry, assertTarget(process.platform, process.arch, target)));
+const officialProfile = json(resolve(registry, 'evidence', 'af4a49be5da26d2b38bb28159c31b58f75c5931a789381711da742ad9af0697a.json'));
+const fedoraProfile = json(resolve(registry, 'evidence', '4d000e16bf5089dc9c49174e2bee1517055b308c4dc81d37a48bd4a6b4590f33.json'));
+const toolchain = verifyReleaseToolchain({ target, profileData: officialProfile, fedoraProfileData: fedoraProfile });
+const native = json(resolve(registry, assertTarget(process.platform, process.arch, target, toolchain.profile)));
 validateNative(native, target);
+if (native.toolchainProfile !== toolchain.profile) throw Error('Selected native license profile does not match the active toolchain');
+const profileBytes = readFileSync(resolve(registry, native.toolchainEvidence.file));
+if (digest(profileBytes) !== native.toolchainEvidence.sha256 || JSON.stringify(JSON.parse(profileBytes)) !== JSON.stringify(toolchain.profile === 'official-rustup' ? officialProfile : fedoraProfile)) throw Error('Toolchain profile evidence checksum or identity mismatch');
+assertNativeProfileEvidence(native, toolchain.profile === 'official-rustup' ? officialProfile : fedoraProfile, target);
+if (toolchain.profile === 'fedora-rpm') assertFedoraNoticeEvidence(native, fedoraProfile);
 if (native.tauriCliVersion && json(resolve(app, 'node_modules/@tauri-apps/cli/package.json')).version !== native.tauriCliVersion) throw Error('Review Windows native installer tooling for this Tauri CLI');
-if (run('cargo', ['about', '--version']).trim() !== 'cargo-about 0.9.3') throw Error('Install cargo-about 0.9.3 with --locked');
-const compiler = run('rustc', ['-vV']).replace(/\r\n/g, '\n');
-if (!compiler.includes(`release: ${native.rustVersion}\n`) || !compiler.includes(`commit-hash: ${native.rustCommit}\n`)) throw Error('Rust runtime evidence must be reviewed for this compiler');
+if (run(toolchain.cargo, ['about', '--version']).trim() !== 'cargo-about 0.9.3') throw Error('Install cargo-about 0.9.3 with --locked');
 evidence(registry, native.sourceLock);
-run('cargo', ['fetch', '--locked', '--target', target]);
-const report = JSON.parse(run('cargo', ['about', 'generate', '--manifest-path', 'Cargo.toml', '--config', '../licensing/about.toml', '--locked', '--target', target, '--features', 'tauri/custom-protocol', '--format', 'json', '--fail']));
+for (const component of native.components) for (const item of component.notices) evidence(registry, item);
+run(toolchain.cargo, ['fetch', '--locked', '--target', target]);
+const report = JSON.parse(run(toolchain.cargo, ['about', 'generate', '--manifest-path', 'Cargo.toml', '--config', '../licensing/about.toml', '--locked', '--target', target, '--features', 'tauri/custom-protocol', '--format', 'json', '--fail']));
 const lock = readFileSync(resolve(rust, 'Cargo.lock'), 'utf8');
 const checksums = new Map(lock.split('[[package]]').slice(1).map(block => {
   const field = key => block.match(new RegExp(`^${key} = "([^"]+)"`, 'm'))?.[1];
@@ -98,7 +106,9 @@ for (const c of components) for (const text of c.texts) texts.set(digest(text), 
 const scope = {
   'aarch64-apple-darwin': 'This offline inventory includes macOS arm64 target dependencies and conservative build/runtime notices. System frameworks are provided by macOS and are not bundled here.',
   'x86_64-pc-windows-msvc': 'This offline inventory includes Windows x86_64 MSVC target dependencies, native loader/runtime and installer notices. Windows and the separately installed Evergreen WebView2 Runtime retain their own terms. Microsoft runtime code is not relicensed under MNO’s MIT license.',
-  'x86_64-unknown-linux-gnu': 'This offline inventory includes Linux x86_64 GNU target dependencies and conservative build/runtime notices. System libraries such as WebKitGTK and GTK are supplied by the distribution.',
+  'x86_64-unknown-linux-gnu': toolchain.profile === 'fedora-rpm'
+    ? 'This offline inventory includes Linux x86_64 GNU target dependencies and Fedora Rust runtime notices. System libraries such as WebKitGTK and GTK are supplied by Fedora. The compiler-rt notice covers the relevant source attribution used to build Fedora compiler_builtins; it does not mean the whole compiler-rt package is distributed with MNO.'
+    : 'This offline inventory includes Linux x86_64 GNU target dependencies and conservative build/runtime notices. System libraries such as WebKitGTK and GTK are supplied by the distribution.',
 };
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MNO — Third-party notices</title>
 <style>body{max-width:72rem;margin:3rem auto;padding:0 1.5rem;font:16px/1.5 system-ui;color:#20251f;background:#faf9f4}pre{white-space:pre-wrap;overflow-wrap:anywhere}section{margin:2rem 0}a{color:#34573b}</style>

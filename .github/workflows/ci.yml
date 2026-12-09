@@ -29,7 +29,7 @@ concurrency:
 
 env:
   NODE_VERSION: '26.12.1'
-  RUST_VERSION: '1.99.1'
+  RUST_VERSION: '1.100.0'
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -493,6 +493,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'windows-rc1-browser' }}
     env:
       RC_SOURCE: '7ae3313677e6c4b45b9742365bcf7567e5ceac67'
+      RUST_VERSION: '1.99.1'
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -518,7 +519,10 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          rustc -vV
+          rustc -vV | tee "$RUNNER_TEMP/rustc-vV.txt"
+          grep -qx 'release: 1.99.1' "$RUNNER_TEMP/rustc-vV.txt"
+          grep -qx 'commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67' "$RUNNER_TEMP/rustc-vV.txt"
+          test "$(cargo --version | cut -d' ' -f2)" = '1.99.1'
       - name: Verify native build environment
         shell: pwsh
         run: |
