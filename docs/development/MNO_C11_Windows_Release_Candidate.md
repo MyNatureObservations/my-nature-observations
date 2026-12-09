@@ -880,17 +880,17 @@ source passed through the isolated profile. Full Linux Restore UI support
 remains deferred to Stage 4. Physical power-loss durability remains untested.
 
 Ubuntu R4B package verification and Ubuntu Stage 2E manual acceptance are
-complete. C11 Stage 2 and the overall Rust 1.100.0 transition remain open
-pending macOS Stage 2E manual acceptance, remaining R4 package verification
-including targeted Windows NSIS verification using Rust 1.100.0, and final
-R5 documentation.
+complete. Overall Stage 2E and R5 closure remain open pending official Rustup
+1.100.0 Windows x64 NSIS package verification and final consolidated review and
+documentation.
 
-### Stage 2E — macOS arm64 manual acceptance baseline, 9 December 2026 — OPEN
+### Stage 2E — Historical macOS arm64 acceptance baseline, 9 December 2026
 
 The owner performed the manual checks below in the isolated standard account
 `MNOTEST`, using synthetic journal data and installing both app versions in
-`/Users/MNOTEST/Applications`. The Restore admission-order issue blocks macOS
-Stage 2E closure.
+`/Users/MNOTEST/Applications`. The Restore admission-order issue observed on
+this baseline was resolved and retested on the corrected package documented
+below.
 
 | Item | Baseline |
 | --- | --- |
@@ -934,14 +934,15 @@ All reported SQLite integrity checks passed. Both protected copies and all
 three backup and export files remained unchanged during the subsequent
 schema-13 Restore. No data loss or corruption was observed.
 
-#### Acceptance blocker — macOS Restore admission order
+#### Historical blocker — macOS Restore admission order
 
-Restoring format 5/schema 4 activates the archive on disk and blocks journal
-operations in the running process. Quit MNO exits the native process. The
-first manual reopen enters Restore Recovery. Finishing Recovery verifies and
-admits the restored schema-4 database as Ready in that process. The frontend
-refreshes database mode and navigates to the restored journal. The next
-ordinary native launch runs the shared migration and reaches schema 13.
+On the baseline package, restoring format 5/schema 4 activated the archive
+on disk and blocked journal operations in the running process. Quit MNO exited
+the native process. The first manual reopen entered Restore Recovery. Finishing
+Recovery verified and admitted the restored schema-4 database as Ready in that
+process. The frontend refreshed database mode and navigated to the restored
+journal. The next ordinary native launch ran the shared migration and reached
+schema 13.
 
 Source inspection established that normal journal writes can be admitted in
 the schema-4 interval. The manual exercise did not attempt a write in that
@@ -953,14 +954,13 @@ the current schema before normal journal writes are admitted.
 - [Ready transition](../../app/src-tauri/src/database_state.rs#L645-L665), [journal save gate](../../app/src-tauri/src/journal.rs#L81-L96) and [read/write database opener](../../app/src-tauri/src/database.rs#L26-L43).
 - [Frontend journal navigation](../../app/src/routes/+layout.svelte#L29-L35), [ordinary macOS and Linux startup migration](../../app/src-tauri/src/startup.rs#L455-L473) and [protected source retention](../../app/src-tauri/src/backup/restore_context/bird_upgrade.rs#L284-L319).
 
-Keep the correction focused on admission order. Preserve the existing
-Restore protocol and manual quit/reopen flow unless a concrete technical
-requirement justifies changing them. Windows verifies and acknowledges the
+The follow-up was scoped to admission order, with the existing Restore protocol
+and manual quit/reopen flow preserved. Windows verifies and acknowledges the
 restored generation before running the shared migration and returning Ready.
 Linux shares the ordinary-startup migration path. Its Restore UI remains
 deferred. [Windows startup ordering](../../app/src-tauri/src/startup.rs#L415-L452)
 
-#### Evidence archive and remaining work
+#### Historical evidence archive
 
 The six shared test inputs were copied to
 `~/Projects/mno-c11-macos-r4-73583f3/.r4-evidence/upgrade-test-evidence/`.
@@ -970,21 +970,150 @@ destination SHA-256, byte sizes and file modes matched for all six files.
 Both DMG manifests verified in both locations. The archive directory is
 `0755` and all six files are `0644`.
 
-- Add a targeted macOS regression test that checks schema 13 and the
-  byte-identical protected source at the first admission of normal writes
-  after restoring a schema-4 archive. The existing macOS subprocess test
-  uses a frozen schema-4 setup and permits operations after Recovery.
-  [Existing macOS Restore test](../../app/src-tauri/src/restore_app/tests.rs#L170-L199)
-- Correct Restore admission order and run cross-platform regression
-  verification.
-- Rebuild the internal macOS package and repeat targeted manual acceptance.
-- Finish Windows Rust 1.100.0 x64 NSIS package verification.
-- Complete final R5 documentation and close Stage 2E after the outstanding
-  checks pass.
+The baseline led to a targeted regression for first admission after schema-4
+Restore, a corrected internal package and a repeat of targeted manual
+acceptance. The results are recorded below.
 
-Full Linux Restore UI remains deferred to Stage 4. Physical power-loss
-durability remains untested. The existing npm security advisories remain
-open for release review.
+### Stage 2E — Corrected macOS arm64 package and targeted acceptance — PASS
+
+#### PR #43 — Restore admission before normal writes
+
+[PR #43](https://github.com/MyNatureObservations/my-nature-observations/pull/43)
+was reviewed at `30a18e5b9341fd56e80485b5d18f8f5cdd62d31c` and merged as
+`c1ed34baa0240ae61a8ec838a11ccaf3b9b63ab7`. The reviewed and merged source
+trees are identical.
+
+Restore Recovery durably retires the verified activation record, then runs the
+shared migration under the existing startup lease before admitting the database
+as Ready. A restored schema-4 database reaches schema 13 and retains its
+byte-identical protected source during the first completed Recovery. If migration
+fails, the process remains blocked and a subsequent ordinary startup can
+validate or retry. The admission decision positively identifies a verified
+`mno-database-activation` record by its format. The existing Import display
+classifier is independent of that decision. Its version allowlist omits accepted
+Import marker versions, which can mislabel Recovery as Restore. That classifier
+finding remains deferred. Regression coverage checks the first Ready admission
+after a schema-4 Restore and the schema-13 Restore path.
+
+All four ordinary jobs passed in
+[CI run 48371827773](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48371827773).
+The macOS arm64 package and offline notice job passed, including packaged
+notice equality and the macOS 13.0 plist and Mach-O minimum checks.
+
+| CI platform | Frontend passed | Rust library passed | Integration passed |
+| --- | ---: | ---: | ---: |
+| macOS | 732 | 1,079 | 45 |
+| Windows | — | 412 | 37 |
+| Ubuntu | — | 495 | 35 |
+| Total | 732 | 1,986 | 117 |
+
+The run recorded **2,835 passed, zero failed and six intentionally ignored**
+tests.
+
+#### Steps 196 and 197A — Codex build, technical verification and staging
+
+| Item | Result |
+| --- | --- |
+| Source and isolated worktree | `c1ed34baa0240ae61a8ec838a11ccaf3b9b63ab7`, detached at `~/Projects/mno-c11-macos-restore-fix-c1ed34b` |
+| Internal DMG | `My-Nature-Observations-0.4.0-macos-arm64-internal-c1ed34b.dmg` |
+| Size | 11,684,529 bytes |
+| SHA-256 | `3c946527e3d48f84f2d4056c5e146791ae4d90dcd70206d14d72218b2b38c4b7` |
+| Build | Both .app and DMG produced in 161 seconds, exit status 0 |
+| Environment | Native Apple Silicon, macOS 27.2.1, SDK 27.2, official Rustup Rust and Cargo 1.100.0 for `aarch64-apple-darwin`, rustfmt 1.11.0-stable, cargo-about 0.9.3, Node 26.14.0, npm 11.21.3 and lockfile Tauri CLI 2.12.2 |
+| Staging | Shared `/Users/Shared/MNO-C11-Upgrade-Test`, with a separate `.dmg.sha256` manifest and readable mode `0644` on both files |
+
+The isolated build reused the R4 procedure with locked Node and Cargo
+dependencies, the validated 59-file Rust runtime profile, and the unchanged
+macOS 13.0 deployment setting. The built and mounted apps reported version
+0.4.0 and identifier `org.mynatureobservations.app`. Both passed strict ad-hoc
+signature verification, and the native arm64 executable's 14 system library
+dependencies matched R4. The bundle file inventory matched R4 and the exact
+repository MIT license was recovered from the embedded frontend assets.
+
+The packaged offline notice bundle matched generated output byte for byte and
+the R4 resource digests. It covered 345 components, 249 distinct notices and
+five MPL source archives. All five archive digests matched their packaged
+checksum manifest and `Cargo.lock`. CI reported the same notice counts.
+The DMG passed integrity verification, mounted read-only and contained the
+expected Applications shortcut. All 19 mounted app entries matched the built
+app, detachment succeeded, and the DMG checksum was unchanged.
+
+The staged DMG was byte-identical to the archived package. Both manifests
+verified. The staged package and manifest matched the existing test files
+at `stefanantonsson:wheel` with mode `0644`. All six previously staged files
+retained their contents and metadata. The previous R4 package, manifests,
+fixtures and archived evidence passed checksum re-verification. Codex stopped
+after staging and verification. The local records are under
+`~/Projects/mno-c11-macos-restore-fix-c1ed34b/.restore-fix-evidence/`, including
+`artifacts/SHA256SUMS`, `build.log`, `build-result.txt`,
+`package-technical-verification.log` and `step-197a-staging-verification.json`.
+
+#### Mach-O debug-map correction and deferred public packaging work
+
+Direct symbol-table inspection supersedes the earlier zero-STABS finding for
+the R4 package. R4 contains 38,047 STABS debug-map records and the corrected
+package contains 38,051. The records contain build paths. Neither executable
+contained DWARF sections. Both builds reported `rust-objcopy` failures involving
+missing `libLLVM.dylib`. The cause of the retained records was not established.
+Historical build logs and verification evidence were preserved as recorded.
+Investigation and remediation of unnecessary debug-map records and build paths
+are deferred public packaging tasks.
+
+#### Steps 197B–197H — Owner-reported manual acceptance, 9 December 2026
+
+All steps in the 197A–197H acceptance sequence passed. Step 197A was Codex
+staging and verification, documented above. The project owner performed and
+reported the following manual and database checks in the `MNOTEST` account.
+
+| Step | Owner-reported result |
+| --- | --- |
+| 197B — Baseline | Eight visual checks passed. Both existing protected copies retained their expected checksums and integrity. The active database checksum differed from the previously documented state after subsequent application use. The precise reason was not investigated. |
+| 197C — Installation | Five checks passed. The corrected package replaced only the MNOTEST-local application. Normal startup and preservation of existing journal content were confirmed. |
+| 197D — Preview Restore and first Recovery | Restore from the original Preview 0.1.0 backup completed. Both previous protected copies were unchanged before reopen. The owner reopened MNO, completed Recovery, passed all ten visual checks of the restored journal, then quit without editing and without another application launch. |
+| 197E — First Recovery technical checks | All nine criteria passed. The active database was already schema 13 immediately after first completed Recovery, with no additional native launch. The new protected schema-4 copy matched the source checksum captured before Recovery. Both previous protected copies were unchanged. This verifies the admission-order correction in the packaged app. |
+| 197F — Edit and restart | Eight checks passed. The owner saved a new passage documenting successful Restore migration, quit and reopened MNO. The passage persisted, and existing text, formatting, photograph, caption, saved place and weather remained intact. |
+| 197G — Schema-13 Restore | Ten visual and nine technical checks passed. The existing schema-13 backup restored the earlier edited journal state, and the temporary 197F passage was absent as expected. The three protected schema-4 copies retained their checksums and integrity. No additional migration copy was created. |
+| 197H — Final startup and Open Import preview | Ten checks passed. MNO started normally without Recovery, Birds remained disabled, and Open Import remained available. The owner previewed the existing export and cancelled without duplicate entries or observed journal changes. No actual import or Import activation was performed. |
+
+All active database snapshots below reported SQLite integrity check `ok` and
+had no WAL or SHM files.
+
+| Step and snapshot | Schema | Size | SHA-256 |
+| --- | ---: | ---: | --- |
+| 197B baseline | 13 | 552 KiB | `cdcae327aedba649d382434f2755401f51fd8800e0b8ff92a9f309278f1bfe54` |
+| 197D restored Preview database before reopen | 4 | 448 KiB | `fe69c86b6b2c8f5d5b9ba572a9f18ed65480fd22c917147efd285c098d14dd51` |
+| 197E first completed Recovery | 13 | 552 KiB | `d125d8ac14f6909b1dfef6cb34d5a9b0a4379338eba04c7a1d765822619aa748` |
+| 197G restored schema-13 backup | 13 | 552 KiB | `903e82d2ae407516b770dc41bd8416c1b6bb37d14a0df9927366cf9b3e2fef4c` |
+
+Exactly three protected copies existed at 197E. All reported schema 4 and
+integrity check `ok`. The same three copies passed the checks again at 197G.
+
+| Protected copy | SHA-256 |
+| --- | --- |
+| Existing `cefca1ac-d7d3-4ae6-84f3-cf6b0629fe44/schema4.sqlite` | `cc47ae663527b45c49e4ce3deb24411cc65ef2bcaebbf3922c810b15f199e59b` |
+| Existing `7b349dc2-e7a2-44b7-8044-b8579cf3b6df/schema4.sqlite` | `fe69c86b6b2c8f5d5b9ba572a9f18ed65480fd22c917147efd285c098d14dd51` |
+| New `1687026b-d75d-4711-ab38-ee797d02f2af/schema4.sqlite` | `fe69c86b6b2c8f5d5b9ba572a9f18ed65480fd22c917147efd285c098d14dd51` |
+
+The owner reported unchanged checksums for all three existing archives through
+197E and 197G.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `C11-macOS-Preview-0.1.0-Backup.mno-backup` | `1955390d306235b38e6e552bb0ca01d4a0c86a70260c97853f1488531e102bb7` |
+| `C11-macOS-0.4.0-Schema13-Backup.mno-backup` | `b39637aa93ab73864d2a835c6ffdb42260b7e009a11cbe7685378a2e883962b1` |
+| `C11-macOS-0.4.0-Open-Export.mno-export` | `a9106a5d1501007083a0c094c16fb3013ca6ade5e701d867fe9d7490339f10f8` |
+
+#### Closure and remaining limitations
+
+The corrected macOS internal package and targeted manual acceptance passed.
+Overall C11 Stage 2E and Rust transition R5 closure remain open pending
+official Rustup 1.100.0 Windows x64 NSIS package verification and the final
+consolidated review and documentation. Full Linux Restore UI remains
+deferred to Stage 4. Physical power-loss durability and practical macOS 13
+compatibility remain untested. The macOS app is ad-hoc signed, and public
+signing and notarization remain outside this acceptance. The three existing
+npm advisories (one low, one moderate and one high) and the Import Recovery
+classifier finding remain open.
 
 ### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
 
@@ -1035,13 +1164,12 @@ was arm64. npm reported three existing vulnerabilities (one low, one
 moderate and one high), and Vite warned about minified chunks over 500 kB.
 These warnings did not fail CI.
 
-R4A Fedora x86_64 RPM, R4B Ubuntu amd64 DEB and the baseline macOS arm64 DMG
-passed package verification. These packages remain internal acceptance
-artifacts. Targeted Windows x64 NSIS verification using Rust 1.100.0 remains
-open, including packaged notices and applicable platform checks. The macOS
-Restore blocker requires a corrected package and targeted manual
-acceptance. Final R5 documentation, C11 Stage 2 and the Rust baseline
-transition remain open.
+R4A Fedora x86_64 RPM, R4B Ubuntu amd64 DEB and both internal macOS arm64
+DMGs passed package verification. The corrected macOS package also passed
+targeted manual acceptance. Official Rustup 1.100.0 Windows x64 NSIS package
+verification, including packaged notices and applicable platform checks,
+remains open. Final consolidated review and documentation are required for
+C11 Stage 2E and Rust transition R5 closure.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
