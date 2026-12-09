@@ -661,6 +661,61 @@ with Fedora KDE, then Ubuntu and macOS, following the shared cross-platform
 implementation strategy and keeping the work proportional to the
 verification needs of each platform.
 
+### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
+
+The candidate shared baseline uses official Rustup Rust and Cargo **1.100.0**
+at Rust source commit `0ef1bc386059596dada8fb65b50425aab2ea637a`.
+The separately reviewed Fedora 45 x86_64 GNU profile pins the Rust, Cargo
+and `rust-std-static` RPMs and their source RPM provenance to Koji build
+3141651/buildroot 72487474. It checks RPM file digests, the Fedora-built
+compiler-builtins archive and compiler-rt 23.1.5-2.fc45 provenance and terms.
+The Homebrew Rust runtime profile remains unapproved. The frozen Windows
+RC1 source continues to use Rust 1.99.1.
+
+Release preflight checks compiler and Cargo identities and hashes the
+canonical target runtime file inventory. It reconciles Tauri and Cargo
+targets with the reviewed native target, rejects compiler wrappers,
+alternate sysroots and `-Z build-std`, and uses the verified compiler for
+packaging. Notice generation uses pinned `cargo-about` 0.9.3 and locked
+target-specific Cargo resolution. It checks upstream source and license
+evidence, mandatory notices and MPL source checksums. Packaged resources
+are compared with the generated output. See the [notice policy and runtime
+evidence](MNO_Third_Party_Notices.md#rust-runtime-and-native-components).
+
+[PR #42](https://github.com/MyNatureObservations/my-nature-observations/pull/42)
+was merged in
+[`7e045436bf8153145fef87469bf7783f2cb5e843`](https://github.com/MyNatureObservations/my-nature-observations/commit/7e045436bf8153145fef87469bf7783f2cb5e843).
+In [the initial CI run](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48260664685),
+the macOS application built and notices were generated, but validation
+looked under `app/src-tauri/target/release/bundle/macos/`. The correction
+passes `--target aarch64-apple-darwin` explicitly and derives one exact
+bundle path for both verification steps, without a fallback.
+
+[Final CI run 48269828908](https://github.com/MyNatureObservations/my-nature-observations/actions/runs/48269828908)
+passed all four ordinary jobs at
+`e03152869cd1ffb6430ded8f79f802b92321bed8`. The three manually dispatched
+Windows jobs were skipped as expected.
+
+| CI platform | Frontend passed / failed / skipped | Rust library passed / failed / ignored | Selected integration passed / failed / ignored |
+| --- | ---: | ---: | ---: |
+| macOS | 732 / 0 / 0 | 1077 / 0 / 2 | 45 / 0 / 0 |
+| Ubuntu 24.04 | Not scheduled | 495 / 0 / 2 | 35 / 0 / 0 |
+| Windows 2022 | Not scheduled | 412 / 0 / 2 | 37 / 0 / 0 |
+
+CI verified `app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/My Nature Observations.app`.
+Its packaged notices matched the generated resources, covering 345
+components, 249 distinct notices and 5 MPL source archives. Both Info.plist
+and the Mach-O deployment target confirmed macOS 13.0. The Mach-O executable
+was arm64. npm reported three existing vulnerabilities (one low, one
+moderate and one high), and Vite warned about minified chunks over 500 kB.
+These warnings did not fail CI.
+
+R4 remains open for release-package verification of the macOS DMG, Windows
+x64 NSIS installer, Fedora x86_64 RPM and Ubuntu amd64 DEB, including
+their packaged notices and applicable platform checks. R5 and C11 Stage 2
+remain open. Final acceptance of the Rust baseline transition is pending
+package verification.
+
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
 The original handoff identified the Linux desktop feasibility and packaging
