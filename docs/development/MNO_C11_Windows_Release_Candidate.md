@@ -656,9 +656,9 @@ was used. Physical power loss was outside the test scope. The previously
 recorded build warnings and dependency vulnerabilities remain public
 release review items. The accepted installer remains internal.
 
-Windows manual acceptance is complete. Fedora and Ubuntu verification are
-recorded below. Stage 2 remains open for macOS regression verification and
-targeted Windows NSIS verification using Rust 1.100.0.
+Windows manual acceptance for the 8 December package is complete. The later
+macOS regression verification and targeted Windows Rust 1.100.0 acceptance
+are recorded below. Overall Stage 2E remains open for Step 199.
 
 ### Stage 2E — Fedora 45 KDE manual acceptance, 9 December 2026 — PASS
 
@@ -880,9 +880,8 @@ source passed through the isolated profile. Full Linux Restore UI support
 remains deferred to Stage 4. Physical power-loss durability remains untested.
 
 Ubuntu R4B package verification and Ubuntu Stage 2E manual acceptance are
-complete. Overall Stage 2E and R5 closure remain open pending official Rustup
-1.100.0 Windows x64 NSIS package verification and final consolidated review and
-documentation.
+complete. The subsequent official Rustup 1.100.0 Windows x64 NSIS verification
+is recorded below. Overall Stage 2E and R5 remain open for Step 199.
 
 ### Stage 2E — Historical macOS arm64 acceptance baseline, 9 December 2026
 
@@ -1106,9 +1105,9 @@ The owner reported unchanged checksums for all three existing archives through
 #### Closure and remaining limitations
 
 The corrected macOS internal package and targeted manual acceptance passed.
-Overall C11 Stage 2E and Rust transition R5 closure remain open pending
-official Rustup 1.100.0 Windows x64 NSIS package verification and the final
-consolidated review and documentation. Full Linux Restore UI remains
+The subsequent official Rustup 1.100.0 Windows x64 NSIS verification is
+recorded below. Overall C11 Stage 2E and Rust transition R5 remain open for
+Step 199. Full Linux Restore UI remains
 deferred to Stage 4. Physical power-loss durability and practical macOS 13
 compatibility remain untested. The macOS app is ad-hoc signed, and public
 signing and notarization remain outside this acceptance. The three existing
@@ -1167,9 +1166,167 @@ These warnings did not fail CI.
 R4A Fedora x86_64 RPM, R4B Ubuntu amd64 DEB and both internal macOS arm64
 DMGs passed package verification. The corrected macOS package also passed
 targeted manual acceptance. Official Rustup 1.100.0 Windows x64 NSIS package
-verification, including packaged notices and applicable platform checks,
-remains open. Final consolidated review and documentation are required for
+verification and targeted acceptance passed in Step 198, as recorded below.
+Final consolidated review and documentation remain required in Step 199 for
 C11 Stage 2E and Rust transition R5 closure.
+
+### Stage 2E — Windows x64 Rust 1.100.0 build and targeted acceptance — PASS
+
+#### Steps 198A–198C — Codex synchronization, build and package verification
+
+The primary Windows checkout was fast-forwarded to
+`ee6ed9cdfb597d3c0568eda3675ed3df72169cd4`. Preparation and packaging
+used a clean detached worktree at the same commit,
+`C:\src\mno-c11-win-rust1100-ee6ed9c`. Both dependency lockfiles and
+the application source and configuration were unchanged.
+
+| Item | Verified environment |
+| --- | --- |
+| Windows and hardware | Windows 11 Home 26H2 build 26300.9974, x64, Intel Celeron N4500, two logical processors, 4 GiB installed RAM |
+| Tooling | Git 2.56.0.windows.4, Node.js 26.12.1, npm 11.20.0, Tauri CLI 2.12.2, cargo-about 0.9.3, NSIS 3.11, 7-Zip 26.05 |
+| Developer environment | Visual Studio Build Tools 2026 18.11.3, native x64 host and target, MSVC 14.43.34808, Windows SDK 10.0.26100.0 |
+| WebView2 | 158.0.4370.61, a patch update from the earlier Windows baseline |
+| Rustup | 1.29.3, official `1.100.0-x86_64-pc-windows-msvc` with rustfmt 1.11.0-stable |
+| Rust and Cargo commits | Rust `0ef1bc386059596dada8fb65b50425aab2ea637a`, Cargo `3acc79c0c841844675bc53a605922dbfc441e750`, both 1.100.0 |
+| Resources | Two Cargo build jobs, 16.03 GiB NTFS free at build preflight and 19.87 GiB at final check. The system-managed pagefile was about 8.5 GiB. Free virtual memory reached about 4.18 GiB in build samples; the build completed without resource failure. |
+
+The approved toolchain was installed side by side and selected through
+process-scoped `RUSTUP_TOOLCHAIN`. The stable default still resolved to
+Rust 1.99.1, and the separate pinned 1.99.1 installation and existing
+Rustup configuration were preserved. The approved validator checked the
+native host, executable provenance and all 45 runtime files against
+canonical SHA-256
+`541a446ed57955b0c283cb2aabf5b5fe6b08cfe64780b72aa96ff50b6d1b8bab`.
+All 48 hash-named licensing inputs matched their recorded hashes.
+
+Step 198B2 completed locked `npm.cmd ci` in 6 min 25 s, with 139 packages
+installed and 140 audited. The i18n check validated 877 translation
+functions in English and Swedish. Svelte reported zero errors and zero
+warnings. Rust formatting passed, the offline locked Windows Cargo fetch
+passed, and the existing cargo-about 0.9.3 resolved 292 crates with the
+lockfile enforced. The installed Tauri CLI matched the npm lockfile.
+
+The first package attempt exited 1 when cargo-about rejected captured
+stdout because PowerShell was an ancestor of the developer command
+process. The same locked command succeeded from a directly launched
+native `cmd.exe` developer shell, with a fresh `CARGO_TARGET_DIR` and
+the existing NSIS cache. The successful run took 53 min 37 s, including
+45 min 54 s of release compilation.
+
+```cmd
+npm.cmd run tauri build -- --ci --no-sign --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.windows-test.conf.json -- --locked
+```
+
+| Accepted installer | Value |
+| --- | --- |
+| Filename | `My-Nature-Observations-0.4.0-windows-x64-internal-ee6ed9c-setup.exe` |
+| Size | 6,113,958 bytes |
+| SHA-256 | `0C8BE4CB6D43D9F14BA0AFA60CDCA5A76DD48FAB8A7DA2EB9E8E8A50E2C91330` |
+| Package | Unsigned internal NSIS, `currentUser`, zlib, x64 application, `org.mynatureobservations.app` |
+
+Static extraction confirmed 18 payload paths matching the accepted
+`de8f027` package and found no unexpected payload files. The unsigned
+x86 NSIS stub and x64 application PE matched the baseline architecture
+and import sets. The packaged application matched the release executable
+after the expected Tauri NSIS marker patch and contained all 108 expected
+frontend JS and CSS asset names. The installer grew by 86,625 bytes.
+Only the application executable and the notice HTML and inventory
+changed in the extracted payload.
+
+The packaged notices matched fresh output byte-for-byte, including
+Windows native notices, the application MIT license, and all five MPL
+source archives. The archives could be listed offline and matched the
+locked source checksums. The package contained 353 distinct component
+name/version pairs and 254 distinct notice texts, matching the baseline
+counts. The source manifest SHA-256 remained
+`24953d9a8393e3abb949e55ba105a01724a9ff4d9be86e5f24ebcb038aa5cebb`.
+The compiler emitted the same 28 warning messages as the baseline.
+Vite reported the existing large-chunk warning and plugin timings.
+The npm advisories remain open: one low, one moderate and one high.
+
+The original installer and byte-identical archive were retained.
+The three earlier internal installers and recorded build and verification
+evidence passed post-build checksum checks. In Step 198D1, Codex staged
+the archived bytes and `SHA256SUMS-ee6ed9c.txt` in the shared Windows
+upgrade-test directory, verified interactive read permissions without
+changing the ACL, and confirmed the six previous shared files were
+unchanged. The worktree retains `c11-198b-evidence`,
+`c11-198c-evidence` and `c11-198d1-evidence` under
+`app/src-tauri/target/`, including both build logs, the package and
+notices verification, the archive manifest, and staging inventories.
+
+#### Steps 198D2–198D6C — Owner-performed manual acceptance, 10 December 2026
+
+All nine targeted acceptance moments passed on the isolated standard
+Windows account `MNO-Test`. Codex performed the build, static package
+verification and staging. The owner performed the manual checks and
+provided PowerShell evidence reviewed during the acceptance session.
+The technical database results below are from that evidence.
+
+**Before installation (198D1–198D2B).** The staged installer and manifest
+were verified. Existing content and previous edits were present and all
+eight visual baseline checks passed. All nine existing SQLite files matched
+their documented SHA-256 values, with no sidecars. Generation
+`08221b9b-3656-441b-9f47-9faf4c30e8ef` was active in phase `admitted`,
+with database SHA-256
+`2A22BE0EF5950061AC85BDFDBC1252523FAA820081DD2B05D6ECFD850C4C4A6E`.
+
+**Installation and licensing (198D3–198D3B).** All nine installation and
+startup checks passed. Version 0.4.0 started normally without Recovery.
+Journal text, formatting, photograph, caption, saved places and weather
+were preserved. The Bird module remained unavailable on Windows as
+intended. All four functional licensing UI checks passed. Offline
+inspectability was verified during static package inspection.
+
+**Restore from schema 4 (198D4–198D5B).** All ten visual Restore checks
+passed. The owner exited MNO without editing or starting it again.
+All nine previous SQLite files were unchanged, and exactly four new
+SQLite files brought the total to 13.
+
+| Evidence | Verified result |
+| --- | --- |
+| Restored source | Generation `8ac813d5-a8d0-4d0b-ba3e-a9f47f6a3647`, schema 4, 110,592 bytes, SHA-256 `3ED07FD7599A12EBBB40434F88B356876B2B96D97054D401380D5760F39F1375` |
+| Protected source | Migration operation `b66b6389-010c-46dd-a646-2a01928f31f6`. Protected `schema4.sqlite` matched the source by SHA-256 |
+| Migrated database | Generation `359a7501-4228-46fc-9377-00729e017e0a`, schema 13, 217,088 bytes, SHA-256 `30BA0EB6435B23F55D10E18ED0005337EFB6493C84729E6F4C88AE7ABBC49DB5` |
+| Admission | Migration candidate matched the admitted database. Generation selection named the migrated generation in phase `admitted`. No SQLite sidecars were present and MNO was stopped |
+
+Schema 13 was confirmed after the first startup following Restore.
+The migrated checksum matched the corresponding Windows migration from
+8 December for this fixture. This observation is specific to the tested
+input and execution.
+
+**Restore from schema 13 (198D6–198D6C).** All ten visual checks passed,
+including normal startup before Restore and restoration of the latest
+journal edits. All 13 prior SQLite files remained unchanged. Exactly one
+SQLite file was added, for a total of 14, with no additional protected
+migration copies. The candidate matched active generation
+`60afd882-3633-4d79-b4ce-c897d6eb8198`, schema 13, 217,088 bytes,
+SHA-256 `2A22BE0EF5950061AC85BDFDBC1252523FAA820081DD2B05D6ECFD850C4C4A6E`.
+Selection was `admitted`. The checksum matched the previous restoration
+of this same schema 13 backup. The evidence confirmed the correct test
+account, no SQLite sidecars and no running MNO process.
+
+#### Scope and remaining work
+
+PR #43 corrected the macOS Restore admission sequence. The production
+diff changes the shared activation handler in
+`backup/restore_context/activation/startup.rs`. For a verified
+`mno-database-activation` Restore record it invokes the migration after
+durable record retirement and before normal admission. The Windows
+checks above exercised the existing generation-based Restore and
+protected migration path. They confirmed Windows behavior on the
+package containing PR #43. The macOS defect was recorded on macOS only.
+
+The final Windows database checks used read-only SQLite header inspection
+and SHA-256 comparisons. No new full `integrity_check` or
+`foreign_key_check` was performed. The licensing UI result covers
+functional checks during manual acceptance. Offline resource validation
+belongs to the separate package verification.
+
+Step 198 is complete. Overall Stage 2E and Rust transition R5 remain
+open for consolidated review and closure in Step 199. Historical failures,
+platform limitations, the deferred Import Recovery classifier finding,
+and the outstanding public packaging work remain recorded above.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
