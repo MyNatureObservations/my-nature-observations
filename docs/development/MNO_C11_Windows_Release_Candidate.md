@@ -1370,13 +1370,162 @@ evidence covers read-only SQLite headers and SHA-256 comparisons. These
 milestones approve the recorded internal packages. Public distribution
 requires its own review.
 
-C11 remains in progress. Stage 3, Bird module and eBird on Windows and Linux,
-is next, subject to owner review before implementation. Stage 4 retains its
-scope in the staged roadmap above. Continue using shared functionality by
-default across macOS, Windows and Linux, with platform-specific code where
-justified. Consider all three platforms from the start, verify their behavior
-during development, and keep changes and verification proportionate to each
-stage.
+### Stage 3 — Automated cross-platform acceptance, 10 December 2026 — PASS
+
+The owner approved formal closure of Steps 201–204 and the Step 204C review
+on 10 December 2026. The implementation and agreed automated acceptance are
+complete. Step 205 covers shared PR integration and CI. This acceptance
+record predates PR creation and carries no PR CI result or merge approval.
+Installed-package acceptance remains outstanding under Stage 3E. C11 Stage 3
+and C11 remain open.
+
+| Step | Owner-approved disposition | Reviewed implementation |
+| --- | --- | --- |
+| 201 — Shared photo metadata portability | COMPLETE / PASS | `8df5491e5623922a44b26d8adda534ea95c666c0` |
+| 202 — Shared Birds module enablement | COMPLETE / PASS | `0e29329c2c290ede3dc4a509134b8a0fcd3ba597` |
+| 203 — Shared eBird import enablement | COMPLETE / PASS | `576d190e0459cf806d34cea73998bce208f05ba3` |
+| 204 — Consolidated automated verification | COMPLETE / PASS | All four environments |
+| 204C — Consolidated verification review | COMPLETE / PASS | Execution evidence and source reconciliation |
+
+All four environments verified `576d190e0459cf806d34cea73998bce208f05ba3`
+on `codex/c11-stage3-birds`. The diff from the approved main baseline
+`d4510675741036374d2dd728215dc5c1e7f75ef4` contains 20 changed files,
+762 insertions and 225 deletions. Consolidated verification needed no
+changes to production code, tests, dependencies, lockfiles, schemas or
+migrations. Step 204C directly inspected the implementation, test source
+and Ubuntu execution logs. The macOS, Windows and Fedora results come
+from the owner-accepted platform reports.
+
+| Verification | macOS | Windows | Fedora | Ubuntu |
+| --- | ---: | ---: | ---: | ---: |
+| Frontend tests passed | 733 | 733 | 733 | 733 |
+| Svelte errors | 0 | 0 | 0 | 0 |
+| Svelte warnings | 0 | 0 | 0 | 0 |
+| Translation functions | 877 | 877 | 877 | 877 |
+| Stored original path tests | 2 | 2 | 2 | 2 |
+| Native photo preparation | 1 | 1 | 1 | 1 |
+| `bird_ -- --skip ebird` | 97 | 26 | 24 | 24 |
+| `ebird_` | 26 | 20 | 19 | 19 |
+| `species_registry` | 6 | 6 | 6 | 6 |
+| `database_state::tests` | 4 | 4 | 4 | 4 |
+| Rust formatting | PASS | PASS | PASS | PASS |
+| Final clean checkout | PASS | PASS | PASS | PASS |
+
+All prescribed successful runs reported zero failures. All six Rust
+filters reported zero ignored tests. macOS also passed one
+observation-journal regression and two serial rendered Chrome harnesses.
+Windows passed `schema13_manual_birds_use_windows_selected_generation`
+and `ebird_import_uses_windows_selected_generation`. The Windows tests
+are included in the corresponding filter counts.
+
+Source inspection reconciled the Birds filter as 24 shared cases,
+plus two on Windows for selected-generation Birds and two-format schema 13
+restore, and 73 on macOS. The macOS additions comprise 49 historical bird
+upgrade cases, nine command, overview and photo contract cases, 12
+visit-weather persistence cases, two photo lifecycle cases and one
+protected weather review, save and archive fixture. The eBird filter
+contains 19 shared cases, plus one selected-generation case on Windows
+and seven historical startup, recovery, upgrade and archive-activation
+cases on macOS. The review found no required shared coverage gap.
+Acceptance uses the agreed shared and platform-specific regressions.
+Port historical fixtures when a concrete regression or coverage
+requirement justifies the work.
+
+#### Implementation and data safety
+
+- Stored photo metadata accepts Unix and Windows absolute paths
+  independently of the host. Exact paths and previews survive with
+  missing originals. Native file preparation keeps its file-access
+  safeguards. Stored metadata triggers no automatic path translation,
+  search, relinking or external-original modification.
+- Birds uses shared desktop commands and persistence, with default-off
+  activation, persistent per-application preferences, and the existing
+  database admission and transaction safeguards. The Windows regression
+  verified writes to the admitted generation, restart persistence and
+  rejection of stale operations while preserving inactive data and selection
+  metadata.
+- eBird uses one desktop importer and a separate default-off preference.
+  CSV intake is bounded and read-only. Confirmation uses a guarded
+  transaction. Identical reimports avoid duplication, and changed
+  reimports preserve stable identities, local additions, inactive rows
+  and journal links. The Windows selected-generation regression verified
+  review, import, identical reimport and persistence in the admitted
+  generation.
+- Schema 13, migration chains, database admission and publication,
+  Windows managed-generation safeguards, and Backup and Open Export
+  formats are unchanged. Populated archive candidates retained schema 13
+  content proofs, source and local records, photo metadata and previews.
+  The implementation adds no separate Windows or Linux Birds or eBird
+  implementation, network dependency, credential requirement or
+  automatic reporting.
+
+Use shared functionality by default across macOS, Windows and Linux.
+Platform-specific implementation requires a concrete platform need.
+Keep changes and verification proportionate under the project's
+rimlighetsprincipen.
+
+#### Verification environment and release follow-ups
+
+- **Windows.** Git initially reported a clean checkout with incorrect
+  CRLF bytes despite LF attributes. A fresh checkout with repository-local
+  `core.autocrlf=false` set before checkout passed. The original checkout
+  was preserved. The historical cause remains unknown.
+- **Fedora.** Temporary artifacts were relocated intact outside the
+  repository. The approved native RPM Rust profile and compiler
+  provenance passed. Scoped execution approval resolved a confirmed
+  Node subprocess permission failure in the sandbox.
+- **Ubuntu.** Actual working-tree LF bytes and the approved official
+  Rustup profile passed. Scoped approvals resolved Git metadata write
+  restrictions and the confirmed Node subprocess restriction.
+- **macOS.** Rendered Chrome harnesses passed serially. The cause of
+  earlier concurrent failures remains unknown.
+
+Check actual working-tree line endings, keep temporary test and packaging
+artifacts outside the repository, preserve approved toolchains, use
+narrow execution approvals for confirmed sandbox restrictions, and keep
+the established rendered harnesses serial.
+
+Windows reported 29 Rust warnings. Fedora and Ubuntu reported 23 each.
+Ubuntu's directly inspected diagnostics comprised eight unused-import
+and 15 dead-code warnings in existing source outside the implementation
+diff. Step 204C did not recompile the baseline to establish identical
+warning counts. Individual Windows and macOS warning details were not
+directly inspected. Vite reported chunk-size and plugin-timing warnings.
+Windows dependency installation reported one low, one moderate and one
+high npm audit finding. The reviewed evidence identified no integration
+blocker. Assess the npm findings before public release based on affected
+dependencies and their use in MNO. Severity alone cannot establish
+exploitability.
+
+#### Stage 3E — Outstanding installed-package acceptance
+
+Use installed packages and disposable test profiles on macOS Apple
+Silicon, Windows 11 x64, Fedora 45 KDE x86_64, and Ubuntu 26.04.1 LTS
+amd64. Apply the following common checklist.
+
+1. Check default-off Birds and eBird preferences, activation and
+   restart persistence, and English and Swedish UI behavior. Create,
+   edit and delete manual observations, exercise species lookup and
+   paste matching, and verify journal links.
+2. Select and cancel a native photograph, attach a disposable photo
+   and check that its preview survives removal of the external original.
+   Exercise manual and fetched visit weather, including weather review
+   and cancellation.
+3. Exercise the native eBird CSV picker and cancellation. Cancel an import
+   review and verify zero writes. Confirm a synthetic import using two
+   submission IDs, multiple species, positive and X counts, Swedish
+   characters, quoted comments, UTF-8 BOM and CRLF line endings. Verify
+   the original CSV bytes.
+4. Link imported observations and verify persistence after restart.
+   Check identical reimport without duplication, changed reimport and
+   omitted-checklist preservation, and disable and re-enable without
+   data loss.
+5. Produce populated Backup and Open Export artifacts. On Windows,
+   verify the installed workflow uses the admitted generation and
+   preserves the inactive database and selection metadata.
+
+Retain the completed Stage 2E migration and publication acceptance.
+Full Linux Restore UI and MNO Open Import remain assigned to Stage 4.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
