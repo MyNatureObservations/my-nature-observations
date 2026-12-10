@@ -46,6 +46,87 @@ fn layout_document(asset: &Asset) -> String {
 const TEXT: &str = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Kept text"}]}]}"#;
 
 #[test]
+fn stored_original_paths_survive_schema13_photo_proof() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::database_state::DatabaseState::default();
+    let path = state
+        .initialize_startup(&dir.path().join("journal"))
+        .unwrap();
+    let mut db = database::open_existing(&path).unwrap();
+    let tx = db.transaction().unwrap();
+    let mut asset = source(dir.path());
+    fs::remove_file(&asset.original_path).unwrap();
+    tx.execute(
+        "INSERT INTO journal_entries VALUES('entry','2026-11-17','Synthetic',?1,2,'created','updated')",
+        [document(&asset)],
+    )
+    .unwrap();
+    tx.execute_batch(
+        "INSERT INTO places VALUES('11111111-1111-4111-8111-111111111111','Synthetic lake',59,18,1);
+         INSERT INTO bird_lists(id,visit_date,place_id)
+         VALUES('list','2026-11-17','11111111-1111-4111-8111-111111111111');
+         INSERT INTO bird_creation_requests VALUES('list',NULL,1);",
+    )
+    .unwrap();
+    tx.execute(
+        "INSERT INTO bird_rows(id,list_id,position,avibase_id,taxonomy_version,count)
+         VALUES('row','list',0,'avibase-FBBBA943',?1,1)",
+        [crate::species_registry::VERSION],
+    )
+    .unwrap();
+
+    for original_path in [
+        "/Users/synthetic/Photos/Lake å.png",
+        "/home/synthetic/photos/Lake å.png",
+        r"C:\Users\Synthetic\Pictures\Lake å.png",
+        "D:/Pictures/Lake å.png",
+        r"\\synthetic-server\photos\Lake å.png",
+    ] {
+        asset.original_path = original_path.into();
+        asset
+            .insert(&tx)
+            .unwrap_or_else(|error| panic!("{original_path}: {error}"));
+        let mut photo = crate::bird_photos::Photo::from_asset(asset.clone());
+        photo.row_id = "row".into();
+        photo.insert(&tx).unwrap();
+
+        storage_content::snapshot_v14(&tx, &AtomicBool::new(false))
+            .unwrap_or_else(|error| panic!("{original_path}: {error:?}"));
+        let saved = get(&tx, &asset.asset_id).unwrap().unwrap();
+        assert_eq!(saved.original_path, original_path);
+        assert_eq!(saved.preview, asset.preview);
+        let saved = crate::bird_photos::get(&tx, "row").unwrap().unwrap();
+        assert_eq!(saved.original_path, original_path);
+        assert_eq!(saved.preview, asset.preview);
+
+        tx.execute_batch("DELETE FROM journal_image_assets; DELETE FROM bird_row_photos;")
+            .unwrap();
+    }
+}
+
+#[test]
+fn stored_original_paths_reject_invalid_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut asset = source(dir.path());
+    for original_path in [
+        "",
+        "relative.png",
+        r"C:relative.png",
+        r"\rooted.png",
+        "/nul\0.png",
+    ] {
+        asset.original_path = original_path.into();
+        assert_eq!(
+            asset.validate().unwrap_err(),
+            "photograph_metadata",
+            "{original_path:?}"
+        );
+    }
+    asset.original_path = format!("/{}", "x".repeat(32768));
+    assert_eq!(asset.validate().unwrap_err(), "photograph_metadata");
+}
+
+#[test]
 fn document_v2_is_atomic_strict_and_keeps_node_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let asset = source(dir.path());
