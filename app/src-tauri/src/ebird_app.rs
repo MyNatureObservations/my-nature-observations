@@ -55,7 +55,7 @@ impl ConnectionPreference {
 }
 #[tauri::command]
 pub(crate) fn ebird_connection_supported() -> bool {
-    cfg!(target_os = "macos")
+    crate::bird_module::bird_module_supported()
 }
 
 fn require_ebird_support() -> Result<()> {
@@ -200,23 +200,18 @@ fn compare(db: &Connection, input: &[InputVisit]) -> Result<Vec<Change>> {
     }
     Ok(changes)
 }
-#[cfg(all(test, target_os = "macos"))]
-pub(crate) fn prepare(
+fn review_guarded(
     state: &DatabaseState,
     module: &BirdModule,
+    connection: &ConnectionPreference,
     slots: &ImportState,
     generation: u32,
+    epoch: u32,
     input: Vec<InputVisit>,
 ) -> Result<Comparison> {
+    let _connection = connection.command()?;
     let _module = module.command()?;
-    prepare_admitted(state, slots, generation, input)
-}
-fn prepare_admitted(
-    state: &DatabaseState,
-    slots: &ImportState,
-    generation: u32,
-    input: Vec<InputVisit>,
-) -> Result<Comparison> {
+    slots.check_epoch(epoch)?;
     validate(&input)?;
     let path = state.ready_database_path()?;
     let _operation = state.operation(Some(generation))?;
@@ -251,7 +246,7 @@ fn prepare_admitted(
         changes,
     })
 }
-pub(crate) fn confirm(
+fn confirm(
     state: &DatabaseState,
     module: &BirdModule,
     search: &SearchState,
@@ -286,7 +281,7 @@ pub(crate) fn confirm(
     }
     result.map(|_| "committed".into())
 }
-pub(crate) fn status(
+fn status(
     state: &DatabaseState,
     module: &BirdModule,
     slots: &ImportState,
@@ -328,10 +323,15 @@ pub(crate) fn review_ebird_import(
     connection: tauri::State<'_, ConnectionPreference>,
     epoch: u32,
 ) -> Result<Comparison> {
-    let _connection = connection.command()?;
-    let _bird = module.command()?;
-    slots.check_epoch(epoch)?;
-    prepare_admitted(&state, &slots, generation, visits)
+    review_guarded(
+        &state,
+        &module,
+        &connection,
+        &slots,
+        generation,
+        epoch,
+        visits,
+    )
 }
 #[tauri::command]
 pub(crate) fn confirm_ebird_import(
@@ -343,8 +343,28 @@ pub(crate) fn confirm_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<String> {
+    confirm_guarded(
+        &state,
+        &module,
+        &connection,
+        &search,
+        &slots,
+        generation,
+        &operation_id,
+    )
+}
+
+fn confirm_guarded(
+    state: &DatabaseState,
+    module: &BirdModule,
+    connection: &ConnectionPreference,
+    search: &SearchState,
+    slots: &ImportState,
+    generation: u32,
+    id: &str,
+) -> Result<String> {
     let _connection = connection.command()?;
-    confirm(&state, &module, &search, &slots, generation, &operation_id)
+    confirm(state, module, search, slots, generation, id)
 }
 #[tauri::command]
 pub(crate) fn ebird_import_status(
@@ -365,34 +385,26 @@ pub(crate) fn cancel_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<()> {
+    cancel_guarded(&module, &connection, &slots, &operation_id)
+}
+
+fn cancel_guarded(
+    module: &BirdModule,
+    connection: &ConnectionPreference,
+    slots: &ImportState,
+    id: &str,
+) -> Result<()> {
     let _connection = connection.command()?;
     let _module = module.command()?;
     let mut slots = slots.0.lock().map_err(|_| "ebird_review_failed")?;
-    if slots
-        .get(&operation_id)
-        .is_some_and(|r| r.status == "ready")
-    {
-        slots.remove(&operation_id);
+    if slots.get(id).is_some_and(|r| r.status == "ready") {
+        slots.remove(id);
     }
     Ok(())
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 mod tests;
-
-#[cfg(all(test, any(windows, target_os = "linux")))]
-#[test]
-fn import_is_unsupported_even_with_both_preferences_enabled() {
-    let birds = crate::bird_module::test_module(true);
-    let connection = ConnectionPreference(crate::bird_module::test_module(true));
-    assert!(birds.command().is_ok());
-    assert!(!ebird_connection_supported());
-    assert_eq!(
-        require_ebird_support().unwrap_err(),
-        "bird_platform_unsupported"
-    );
-    assert_eq!(
-        connection.command().unwrap_err(),
-        "bird_platform_unsupported"
-    );
-}

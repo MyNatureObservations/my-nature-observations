@@ -40,10 +40,15 @@ test('preference stays outside journal contracts and production/DEV identifiers 
 
 test('eBird import has a separate capability and checks its connection before bird activation',()=>{
  const app=read('../src-tauri/src/ebird_app.rs');
- assert.match(app,/fn ebird_connection_supported\(\) -> bool \{\s*cfg!\(target_os = "macos"\)/);
+ assert.match(app,/fn ebird_connection_supported\(\) -> bool \{\s*crate::bird_module::bird_module_supported\(\)/);
+ assert.match(app,/fn command\([^]*?require_ebird_support\(\)\?;\s*self\.0\.operation\(\)/);
  const commands=app.split('#[tauri::command]').slice(1);
- for(const name of ['ebird_import_epoch','review_ebird_import','confirm_ebird_import','ebird_import_status','cancel_ebird_import']){
-  assert.match(commands.find(body=>body.includes(`fn ${name}(`)),/connection.command\(\)\?/);
+ for(const name of ['ebird_import_epoch','ebird_import_status']){
+  assert.match(commands.find(body=>body.includes(`fn ${name}(`)),/connection\.command\(\)\?/);
+ }
+ for(const [command,guard] of [['review_ebird_import','review_guarded'],['confirm_ebird_import','confirm_guarded'],['cancel_ebird_import','cancel_guarded']]){
+  assert.match(commands.find(body=>body.includes(`fn ${command}(`)),new RegExp(`\\b${guard}\\(`));
+  assert.match(app.slice(app.indexOf(`fn ${guard}(`)),/^fn [^{]+\{\s*let _connection = connection\.command\(\)\?;/);
  }
  const preview=read('../src-tauri/src/ebird_preview.rs');
  assert.equal([...preview.matchAll(/connection.command\(\)/g)].length,3);

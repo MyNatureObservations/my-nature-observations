@@ -1,4 +1,4 @@
-//! macOS external CSV read. No journal/database state or creation reservations.
+//! Desktop CSV selection and read, independent of the journal database.
 use std::io::Read;
 use tauri::Manager;
 const LIMIT: u64 = 16 * 1024 * 1024;
@@ -70,7 +70,7 @@ mod tests {
     #[test]
     fn selected_file_is_unchanged_and_utf8_errors_are_explicit() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("synthetic.csv");
+        let path = dir.path().join("Fåglar synthetic.csv");
         let data = b"\xef\xbb\xbfSubmission ID,Count\r\nS1,X\r\n";
         std::fs::write(&path, data).unwrap();
         assert!(read_csv(&path).unwrap().starts_with('\u{feff}'));
