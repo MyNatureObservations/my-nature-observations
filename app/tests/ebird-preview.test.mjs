@@ -80,7 +80,7 @@ test('localized markup compiles with accessible native disclosure and explicit s
   assert.match(m.ebird_validation_only,locale==='sv'?/skrivskyddade/:/read-only/);
  }
  assert.match(component,/<details class="visit"/);assert.match(component,/role="alert"/);assert.doesNotMatch(component,/create_journal|reserve_bird|set_journal|update_.*list/);
- const backend=read('../src-tauri/src/ebird_preview.rs');assert.match(backend,/connection.0.command\(\)\?/);assert.match(backend,/slots.check_epoch\(epoch\)\?/);assert.match(backend,/module.command\(\)\?/);assert.doesNotMatch(backend,/DatabaseState|ready_database_path|Uuid/);
+ const backend=read('../src-tauri/src/ebird_preview.rs');assert.match(backend,/connection\.command\(\)\?/);assert.match(backend,/slots.check_epoch\(epoch\)\?/);assert.match(backend,/module.command\(\)\?/);assert.doesNotMatch(backend,/DatabaseState|ready_database_path|Uuid/);
 });
 
 test('parsed chronology uses newest date, ascending local time, missing last and checklist tie-breaker without mutation',()=>{

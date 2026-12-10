@@ -51,7 +51,7 @@ impl BirdModule {
         Ok(permit)
     }
     pub(crate) fn command(&self) -> Result<RwLockReadGuard<'_, bool>, String> {
-        if !cfg!(target_os = "macos") {
+        if !bird_module_supported() {
             return Err("bird_platform_unsupported".into());
         }
         self.operation()
@@ -93,18 +93,22 @@ impl BirdModule {
 }
 #[tauri::command]
 pub(crate) fn bird_module_supported() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(
+        target_os = "macos",
+        target_os = "windows",
+        target_os = "linux"
+    ))
 }
 #[tauri::command]
 pub(crate) fn bird_module_enabled(module: tauri::State<'_, BirdModule>) -> bool {
-    cfg!(target_os = "macos") && module.enabled()
+    bird_module_supported() && module.enabled()
 }
 #[tauri::command]
 pub(crate) async fn set_bird_module_enabled(
     app: tauri::AppHandle,
     enabled: bool,
 ) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
+    if !bird_module_supported() {
         return Err("bird_platform_unsupported".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -138,16 +142,16 @@ mod tests {
     #[test]
     fn default_off_persistent_and_profile_isolated() {
         let root = std::env::temp_dir().join(format!("mno-module-{}", uuid::Uuid::new_v4()));
-        let prod = root.join("org.mynatureobservations.app/bird-module.json");
-        let dev = root.join("org.mynatureobservations.app.dev/bird-module.json");
+        let prod = preference_path(&root, "org.mynatureobservations.app");
+        let dev = preference_path(&root, "org.mynatureobservations.app.dev");
         let module = BirdModule::load(prod.clone());
         assert!(!module.enabled());
         assert!(module.operation().is_err());
-        module.set(true, || Ok(())).unwrap();
-        assert!(BirdModule::load(prod.clone()).enabled());
-        assert!(!BirdModule::load(dev).enabled());
-        module.set(false, || Ok(())).unwrap();
-        assert!(!BirdModule::load(prod.clone()).enabled());
+        for enabled in [true, false, true, false] {
+            module.set(enabled, || Ok(())).unwrap();
+            assert_eq!(BirdModule::load(prod.clone()).enabled(), enabled);
+            assert!(!BirdModule::load(dev.clone()).enabled());
+        }
         fs::write(&prod, br#"{"version":2,"enabled":true}"#).unwrap();
         assert!(!BirdModule::load(prod).enabled());
         fs::remove_dir_all(root).unwrap();
@@ -174,7 +178,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
     #[test]
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn catalog_commands_reject_disabled_and_work_after_enable() {
         let off = super::test_module(false);
         assert_eq!(
@@ -198,6 +202,23 @@ mod tests {
         let module = BirdModule::load(PathBuf::from("unused"));
         assert!(module.set(true, || Err("failed".into())).is_err());
         assert!(!module.enabled());
+    }
+
+    #[test]
+    fn failed_preference_replacement_keeps_choice_and_removes_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bird-module-v1.json");
+        fs::create_dir(&path).unwrap();
+        let marker = path.join("keep");
+        fs::write(&marker, b"synthetic").unwrap();
+        let module = BirdModule::load(path);
+        assert_eq!(
+            module.set(true, || Ok(())).unwrap_err(),
+            "bird_module_preference_failed"
+        );
+        assert!(!module.enabled());
+        assert_eq!(fs::read(marker).unwrap(), b"synthetic");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }
 

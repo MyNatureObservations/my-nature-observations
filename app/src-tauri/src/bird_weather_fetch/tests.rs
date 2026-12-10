@@ -18,7 +18,7 @@ fn fixture() -> (
     Request,
     Value,
 ) {
-    fixture_schema(12)
+    fixture_schema(if cfg!(target_os = "macos") { 12 } else { 13 })
 }
 fn fixture_schema(
     schema: u32,
@@ -31,12 +31,19 @@ fn fixture_schema(
 ) {
     let root = tempfile::TempDir::new().unwrap();
     let state = DatabaseState::default();
-    let path = if schema == 13 {
-        state.initialize_schema13_startup(&root.path().join("journal"))
+    let journal = root.path().join("journal");
+    #[cfg(target_os = "macos")]
+    let path = if schema == 12 {
+        state.initialize_schema12_startup(&journal)
     } else {
-        state.initialize_schema12_startup(&root.path().join("journal"))
-    }
-    .unwrap();
+        state.initialize_startup(&journal)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let path = {
+        assert_eq!(schema, 13);
+        state.initialize_startup(&journal)
+    };
+    let path = path.unwrap();
     let mut wire: Value = serde_json::from_str(include_str!(
         "../../../tests/fixtures/bird-create-command.json"
     ))
@@ -90,6 +97,7 @@ fn fetch(state: &DatabaseState, slots: &PreviewState, request: &Request) -> Snap
     )
     .unwrap()
 }
+#[cfg(target_os = "macos")]
 #[test]
 fn preview_review_is_read_only_and_protected_save_keeps_both_sources_and_archives() {
     let (root, state, path, request, mut wire) = fixture();
@@ -296,7 +304,11 @@ fn failed_fetch_and_expired_transaction_leave_observation_uncreated() {
 
 #[test]
 fn existing_visit_preview_rechecks_owner_expiry_and_context_inside_edit_transaction() {
-    for schema in [12, 13] {
+    #[cfg(target_os = "macos")]
+    let schemas = [12, 13];
+    #[cfg(not(target_os = "macos"))]
+    let schemas = [13];
+    for schema in schemas {
         for mode in ["valid", "expired", "place", "deleted", "generation"] {
             let (_root, state, path, mut request, wire) = fixture_schema(schema);
             let slots = PreviewState::default();

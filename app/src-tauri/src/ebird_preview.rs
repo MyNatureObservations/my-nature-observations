@@ -7,7 +7,7 @@ pub(crate) fn ebird_preview_available(
     module: tauri::State<'_, crate::bird_module::BirdModule>,
     connection: tauri::State<'_, crate::ebird_app::ConnectionPreference>,
 ) -> bool {
-    let Ok(_connection) = connection.0.command() else {
+    let Ok(_connection) = connection.command() else {
         return false;
     };
     module.command().is_ok()
@@ -38,7 +38,7 @@ pub(crate) async fn preview_ebird_export(
         let connection = app.state::<crate::ebird_app::ConnectionPreference>();
         let slots = app.state::<crate::ebird_app::ImportState>();
         {
-            let _connection = connection.0.command()?;
+            let _connection = connection.command()?;
             let _bird = module.command()?;
             slots.check_epoch(epoch)?;
         }
@@ -55,7 +55,7 @@ pub(crate) async fn preview_ebird_export(
         let Some(path) = path else {
             return Ok(None);
         };
-        let _connection = connection.0.command()?;
+        let _connection = connection.command()?;
         let _permit = module.command()?;
         slots.check_epoch(epoch)?;
         let path = path.into_path().map_err(|_| "ebird_unreadable")?;

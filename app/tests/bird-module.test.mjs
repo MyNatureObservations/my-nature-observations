@@ -38,6 +38,20 @@ test('preference stays outside journal contracts and production/DEV identifiers 
  for(const locale of ['sv','en']){const m=JSON.parse(read(`../messages/${locale}.json`));for(const k of ['modules_heading','modules_birds','modules_birds_explanation','modules_pending','modules_failed'])assert.ok(m[k]);}
 });
 
+test('eBird import has a separate capability and checks its connection before bird activation',()=>{
+ const app=read('../src-tauri/src/ebird_app.rs');
+ assert.match(app,/fn ebird_connection_supported\(\) -> bool \{\s*cfg!\(target_os = "macos"\)/);
+ const commands=app.split('#[tauri::command]').slice(1);
+ for(const name of ['ebird_import_epoch','review_ebird_import','confirm_ebird_import','ebird_import_status','cancel_ebird_import']){
+  assert.match(commands.find(body=>body.includes(`fn ${name}(`)),/connection.command\(\)\?/);
+ }
+ const preview=read('../src-tauri/src/ebird_preview.rs');
+ assert.equal([...preview.matchAll(/connection.command\(\)/g)].length,3);
+ const setting=read('../src/lib/components/BirdModuleSetting.svelte');
+ assert.match(setting,/invoke<boolean>\("ebird_connection_supported"\)/);
+ assert.match(setting,/\{#if ebirdSupported\}\s*<div class="source-setting setting-row">/);
+});
+
 test('module refresh preserves core editor instances and journal gallery keeps core photos',()=>{
  const layout=read('../src/routes/+layout.svelte');assert.doesNotMatch(layout,/#key birdModule/);
  const home=read('../src/routes/+page.svelte');assert.match(home,/mno:bird-module-changed/);

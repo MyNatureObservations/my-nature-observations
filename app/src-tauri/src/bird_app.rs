@@ -45,7 +45,7 @@ impl WeatherInput {
         })
     }
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn resolve_weather(
     input: WeatherInput,
     previews: Option<&crate::bird_weather_fetch::PreviewState>,
@@ -131,7 +131,7 @@ fn available_with_module(module: &crate::bird_module::BirdModule, state: &Databa
     module.enabled() && available(state)
 }
 fn available(state: &DatabaseState) -> bool {
-    if !cfg!(target_os = "macos") {
+    if !crate::bird_module::bird_module_supported() {
         return false;
     }
     (|| -> Result<bool, String> {
@@ -155,9 +155,6 @@ pub(crate) fn search_bird_species_with_module(
     query: String,
 ) -> Result<Vec<crate::species_registry::Species>, String> {
     let _module_permit = module.command()?;
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
     Ok(crate::species_registry::search(&query))
 }
 #[tauri::command]
@@ -172,9 +169,6 @@ pub(crate) fn match_bird_paste_names_with_module(
     names: Vec<String>,
 ) -> Result<Vec<Vec<crate::species_registry::Species>>, String> {
     let _module_permit = module.command()?;
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
     if names.len() > 200 || names.iter().any(|name| name.len() > 200) {
         return Err("bird_paste_limit".into());
     }
@@ -200,10 +194,10 @@ pub(crate) fn create_journal_bird_list(
     visit_end: Option<String>,
     weather: Option<Vec<WeatherInput>>,
 ) -> Result<String, String> {
-    let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
-        create_with_previews(
+        create_guarded(
+            &module,
             &state,
             &search,
             Some(&previews),
@@ -221,9 +215,10 @@ pub(crate) fn create_journal_bird_list(
         )
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (
+            module,
             state,
             search,
             previews,
@@ -240,7 +235,19 @@ pub(crate) fn create_journal_bird_list(
         Err("bird_platform_unsupported".into())
     }
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn create_guarded(
+    module: &crate::bird_module::BirdModule,
+    state: &DatabaseState,
+    search: &SearchState,
+    previews: Option<&crate::bird_weather_fetch::PreviewState>,
+    input: CreateInput,
+) -> Result<String, String> {
+    let _module_permit = module.command()?;
+    create_with_previews(state, search, previews, input)
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CreateInput {
@@ -255,8 +262,7 @@ pub(crate) struct CreateInput {
     #[serde(default)]
     weather: Vec<WeatherInput>,
 }
-#[cfg(target_os = "macos")]
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 fn create_in_session(
     state: &DatabaseState,
     search: &SearchState,
@@ -264,7 +270,7 @@ fn create_in_session(
 ) -> Result<String, String> {
     create_with_previews(state, search, None, input)
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn create_with_previews(
     state: &DatabaseState,
     search: &SearchState,
@@ -317,7 +323,7 @@ pub(crate) fn create_with_previews(
         },
     )
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn validate_rows(
     rows: Vec<RowInput>,
 ) -> Result<Vec<crate::bird_observations::SpeciesCount>, String> {
@@ -807,7 +813,7 @@ pub(crate) fn read_journal_bird_lists(
     entry_id: String,
 ) -> Result<Snapshot<Vec<ListView>>, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         // Each read checks the same generation; do not nest operation permits.
         let path = state.ready_database_path()?;
@@ -835,7 +841,7 @@ pub(crate) fn read_journal_bird_lists(
         let permit = state.operation(Some(generation))?;
         Ok(permit.snapshot(lists))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, generation, entry_id);
         Err("bird_platform_unsupported".into())
@@ -849,19 +855,30 @@ pub(crate) fn read_journal_bird_list(
     entry_id: Option<String>,
     id: String,
 ) -> Result<Snapshot<ListView>, String> {
-    let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
-        let view = read_view(&state, generation, entry_id.as_deref(), &id)?;
-        Ok(state.operation(Some(generation))?.snapshot(view))
+        read_list_guarded(&module, &state, generation, entry_id.as_deref(), &id)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
-        let _ = (state, generation, entry_id, id);
+        let _ = (module, state, generation, entry_id, id);
         Err("bird_platform_unsupported".into())
     }
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn read_list_guarded(
+    module: &crate::bird_module::BirdModule,
+    state: &DatabaseState,
+    generation: u32,
+    entry: Option<&str>,
+    id: &str,
+) -> Result<Snapshot<ListView>, String> {
+    let _module_permit = module.command()?;
+    let view = read_view(state, generation, entry, id)?;
+    Ok(state.operation(Some(generation))?.snapshot(view))
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn read_view(
     state: &DatabaseState,
     generation: u32,
@@ -934,7 +951,7 @@ pub(crate) fn update_journal_bird_list(
     weather: Option<Vec<WeatherInput>>,
 ) -> Result<String, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         update_with_previews(
             &state,
@@ -954,7 +971,7 @@ pub(crate) fn update_journal_bird_list(
             },
         )
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (
             state,
@@ -975,7 +992,7 @@ pub(crate) fn update_journal_bird_list(
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct EditInput {
@@ -991,8 +1008,7 @@ pub(crate) struct EditInput {
     #[serde(default)]
     weather: Vec<WeatherInput>,
 }
-#[cfg(target_os = "macos")]
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 fn update_in_session(
     state: &DatabaseState,
     search: &SearchState,
@@ -1000,7 +1016,7 @@ fn update_in_session(
 ) -> Result<String, String> {
     update_with_previews(state, search, None, input)
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn update_with_previews(
     state: &DatabaseState,
     search: &SearchState,
@@ -1079,7 +1095,7 @@ pub(crate) fn update_with_previews(
     )
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DeleteInput {
@@ -1088,7 +1104,7 @@ struct DeleteInput {
     expected_token: String,
     confirmed: bool,
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn delete_in_session(
     state: &DatabaseState,
     search: &SearchState,
@@ -1117,7 +1133,7 @@ pub(crate) fn delete_journal_bird_list(
     confirmed: bool,
 ) -> Result<(), String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         delete_in_session(
             &state,
@@ -1130,7 +1146,7 @@ pub(crate) fn delete_journal_bird_list(
             },
         )
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, search, generation, id, expected_token, confirmed);
         Err("bird_platform_unsupported".into())
@@ -1144,12 +1160,12 @@ pub(crate) fn journal_bird_list_exists(
     id: String,
 ) -> Result<Snapshot<bool>, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         let exists = crate::bird_observations::exists(&state, generation, &id)?;
         Ok(state.operation(Some(generation))?.snapshot(exists))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, generation, id);
         Err("bird_platform_unsupported".into())
@@ -1164,18 +1180,18 @@ pub(crate) fn reserve_bird_creation(
     generation: u32,
 ) -> Result<String, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         crate::bird_observations::reserve(&state, &search, generation)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, search, generation);
         Err("bird_platform_unsupported".into())
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn all_views(state: &DatabaseState, generation: u32) -> Result<Vec<ListView>, String> {
     let path = state.ready_database_path()?;
     let permit = state.operation(Some(generation))?;
@@ -1215,12 +1231,12 @@ pub(crate) fn read_bird_lists(
     generation: u32,
 ) -> Result<Snapshot<Vec<ListView>>, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         let lists = all_views(&state, generation)?;
         Ok(state.operation(Some(generation))?.snapshot(lists))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, generation);
         Err("bird_platform_unsupported".into())
@@ -1237,18 +1253,18 @@ pub(crate) fn set_journal_bird_link(
     linked: bool,
 ) -> Result<(), String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         set_link_for_visit(&state, &search, generation, &id, &entry_id, linked)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, search, generation, entry_id, id, linked);
         Err("bird_platform_unsupported".into())
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn set_link_for_visit(
     state: &DatabaseState,
     search: &SearchState,
@@ -1571,7 +1587,7 @@ pub(crate) struct JournalTarget {
     preview: String,
     pub(crate) linked: bool,
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn journal_targets(
     state: &DatabaseState,
     generation: u32,
@@ -1626,12 +1642,12 @@ pub(crate) fn read_bird_journal_entries(
     id: String,
 ) -> Result<Snapshot<Vec<JournalTarget>>, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         let entries = journal_targets(&state, generation, &id)?;
         Ok(state.operation(Some(generation))?.snapshot(entries))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, generation, id);
         Err("bird_platform_unsupported".into())
@@ -1689,7 +1705,10 @@ mod photo_contract_tests {
     }
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 #[path = "bird_app/schema13_tests.rs"]
 mod schema13_tests;
 #[derive(Serialize)]
@@ -1707,7 +1726,7 @@ struct EbirdView {
     unresolved: Vec<EbirdRow>,
     additions: Vec<String>,
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn read_ebird_view(
     state: &DatabaseState,
     generation: u32,
@@ -1739,7 +1758,7 @@ fn read_ebird_view(
     tx.commit().map_err(|e| e.to_string())?;
     Ok(view)
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn ebird_view_from_records(
     all: &[crate::ebird_persistence::Record],
     entry: Option<&str>,
@@ -1893,7 +1912,7 @@ fn ebird_view_from_records(
     };
     Ok(Some(view))
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn set_ebird_link(
     state: &DatabaseState,
     search: &SearchState,

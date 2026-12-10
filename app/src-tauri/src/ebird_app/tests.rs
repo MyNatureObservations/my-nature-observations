@@ -232,9 +232,9 @@ fn connection_defaults_off_and_is_isolated_from_bird_and_production_preferences(
     let bird = BirdModule::load(dev.clone());
     let connection = ConnectionPreference::load(dev.clone());
     let slots = ImportState::default();
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     bird.set(true, || Ok(())).unwrap();
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     connection.0.set(true, || slots.invalidate()).unwrap();
     assert!(ConnectionPreference::load(dev.clone()).0.enabled());
     assert!(!ConnectionPreference::load(production).0.enabled());
@@ -258,7 +258,7 @@ fn disable_waits_for_admitted_commit_and_reenable_rejects_old_review_and_picker(
     let search = SearchState::default();
     std::thread::scope(|scope| {
         let (admitted, started) = std::sync::mpsc::channel();
-        let permit = connection.0.command().unwrap();
+        let permit = connection.command().unwrap();
         let (setting, reviews) = (&connection, &slots);
         let disable = scope.spawn(move || {
             admitted.send(()).unwrap();
@@ -270,7 +270,7 @@ fn disable_waits_for_admitted_commit_and_reenable_rejects_old_review_and_picker(
         drop(permit);
         disable.join().unwrap();
     });
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     let saved = std::fs::read(&path).unwrap();
     assert_eq!(
         store::records(&crate::database::open_existing(&path).unwrap())

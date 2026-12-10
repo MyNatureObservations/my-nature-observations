@@ -2,10 +2,9 @@ use super::*;
 use crate::{
     bird_observations as birds, database_state::DatabaseState, journal_search::SearchState,
 };
-use std::{
-    fs,
-    sync::{Arc, atomic::AtomicBool},
-};
+use std::fs;
+#[cfg(target_os = "macos")]
+use std::sync::{Arc, atomic::AtomicBool};
 struct Fixture {
     temp: tempfile::TempDir,
     state: DatabaseState,
@@ -20,17 +19,23 @@ fn fixture() -> Fixture {
 fn fixture_version(legacy: bool) -> Fixture {
     let temp = tempfile::TempDir::new().unwrap();
     let state = DatabaseState::default();
+    #[cfg(target_os = "macos")]
     let root = std::env::var_os("MNO_ACTIVATION_ROOT")
         .filter(|_| std::env::var_os("MNO_BIRD_PHOTO_ACTIVATION").is_some())
         .map(std::path::PathBuf::from)
         .map(|p| p.join("data"))
         .unwrap_or_else(|| temp.path().join("journal"));
+    #[cfg(not(target_os = "macos"))]
+    let root = temp.path().join("journal");
+    #[cfg(target_os = "macos")]
     let path = if legacy {
         state.initialize_schema10_startup(&root)
     } else {
         state.initialize_schema12_startup(&root)
-    }
-    .unwrap();
+    };
+    #[cfg(not(target_os = "macos"))]
+    let path = state.initialize_startup(&root);
+    let path = path.unwrap();
     let db = crate::database::open_existing(&path).unwrap();
     db.execute("INSERT INTO places VALUES('11111111-1111-4111-8111-111111111111','Synthetic lake',59,18,1)",[]).unwrap();
     for id in ["first", "second"] {
@@ -147,12 +152,16 @@ fn photo_add_replace_remove_preserve_row_links_comments_original_and_restart() {
     );
     let mut removed = saved.rows.clone();
     removed[0].photo = None;
-    let token = update(&f, &id, &token, &removed, &first.visit_date).unwrap();
+    update(&f, &id, &token, &removed, &first.visit_date).unwrap();
     assert_eq!(fs::read(&f.original).unwrap(), f.bytes);
     let absent = birds::reopen(&f.state, 1, &id).unwrap();
     assert!(absent.rows[0].photo.is_none());
     assert_eq!(absent.rows[0].row_id, f.row.row_id);
     assert_eq!(absent.rows[0].comment, f.row.comment);
+    birds::set_link(&f.state, &SearchState::default(), 1, &id, "second", false).unwrap();
+    let after_unlink = birds::reopen(&f.state, 1, &id).unwrap();
+    assert_eq!(after_unlink.journal_entries, ["first"]);
+    let token = birds::edit_token(&after_unlink);
     assert!(
         birds::update_in_context(
             &f.state,
@@ -173,12 +182,13 @@ fn photo_add_replace_remove_preserve_row_links_comments_original_and_restart() {
     assert!(update(&f, &id, &token, &replacement, &first.visit_date).is_err());
     assert!(!birds::exists(&f.state, 1, &id).unwrap());
     assert_eq!(fs::read(&f.original).unwrap(), f.bytes);
-    let root = f.path.parent().unwrap().to_owned();
+    let root = f.temp.path().join("journal");
     drop(f.state);
     let state = DatabaseState::default();
-    state.initialize_schema12_startup(&root).unwrap();
+    state.initialize_startup(&root).unwrap();
     assert!(!birds::exists(&state, 1, &id).unwrap());
 }
+#[cfg(target_os = "macos")]
 #[test]
 fn photo_archive_candidates_and_protected_activation_preserve_linked_unlinked_and_missing_original()
 {
@@ -376,6 +386,7 @@ fn photo_creation_receipts_reject_changed_payload_and_replay_after_deletion() {
     assert_eq!(fs::read(&f.original).unwrap(), f.bytes);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn older_photo_archives_normalize_to_captions_without_losing_content_or_receipts() {
     let f = fixture_version(true);

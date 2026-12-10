@@ -114,9 +114,6 @@ pub(crate) async fn prepare_bird_photograph(
     path: String,
     row_id: String,
 ) -> Result<Photo, String> {
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Manager;
         let module = app.state::<crate::bird_module::BirdModule>();
@@ -134,7 +131,10 @@ pub(crate) async fn prepare_bird_photograph(
     .map_err(|_| "photograph_preparation_failed".to_string())?
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 mod tests;
 
 #[derive(Deserialize)]

@@ -40,17 +40,34 @@ struct Review {
 }
 #[derive(Default)]
 pub(crate) struct ImportState(Mutex<BTreeMap<String, Review>>, AtomicU32);
-pub(crate) struct ConnectionPreference(pub(crate) BirdModule);
+pub(crate) struct ConnectionPreference(BirdModule);
 impl ConnectionPreference {
     pub(crate) fn load(bird_path: std::path::PathBuf) -> Self {
         Self(BirdModule::load(
             bird_path.with_file_name("ebird-connection-v1.json"),
         ))
     }
+
+    pub(crate) fn command(&self) -> Result<std::sync::RwLockReadGuard<'_, bool>> {
+        require_ebird_support()?;
+        self.0.operation()
+    }
 }
 #[tauri::command]
+pub(crate) fn ebird_connection_supported() -> bool {
+    cfg!(target_os = "macos")
+}
+
+fn require_ebird_support() -> Result<()> {
+    if !ebird_connection_supported() {
+        return Err("bird_platform_unsupported".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub(crate) fn ebird_connection_enabled(connection: tauri::State<'_, ConnectionPreference>) -> bool {
-    cfg!(target_os = "macos") && connection.0.enabled()
+    ebird_connection_supported() && connection.0.enabled()
 }
 #[tauri::command]
 pub(crate) async fn set_ebird_connection_enabled(
@@ -58,9 +75,7 @@ pub(crate) async fn set_ebird_connection_enabled(
     enabled: bool,
 ) -> Result<()> {
     use tauri::Manager;
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
+    require_ebird_support()?;
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<ConnectionPreference>()
             .0
@@ -75,7 +90,7 @@ pub(crate) fn ebird_import_epoch(
     connection: tauri::State<'_, ConnectionPreference>,
     slots: tauri::State<'_, ImportState>,
 ) -> Result<u32> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     let _bird = module.command()?;
     Ok(slots.1.load(Ordering::Relaxed))
 }
@@ -313,7 +328,7 @@ pub(crate) fn review_ebird_import(
     connection: tauri::State<'_, ConnectionPreference>,
     epoch: u32,
 ) -> Result<Comparison> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     let _bird = module.command()?;
     slots.check_epoch(epoch)?;
     prepare_admitted(&state, &slots, generation, visits)
@@ -328,7 +343,7 @@ pub(crate) fn confirm_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<String> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     confirm(&state, &module, &search, &slots, generation, &operation_id)
 }
 #[tauri::command]
@@ -340,7 +355,7 @@ pub(crate) fn ebird_import_status(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<String> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     status(&state, &module, &slots, generation, &operation_id)
 }
 #[tauri::command]
@@ -350,7 +365,7 @@ pub(crate) fn cancel_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<()> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     let _module = module.command()?;
     let mut slots = slots.0.lock().map_err(|_| "ebird_review_failed")?;
     if slots
@@ -364,3 +379,20 @@ pub(crate) fn cancel_ebird_import(
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
+
+#[cfg(all(test, any(windows, target_os = "linux")))]
+#[test]
+fn import_is_unsupported_even_with_both_preferences_enabled() {
+    let birds = crate::bird_module::test_module(true);
+    let connection = ConnectionPreference(crate::bird_module::test_module(true));
+    assert!(birds.command().is_ok());
+    assert!(!ebird_connection_supported());
+    assert_eq!(
+        require_ebird_support().unwrap_err(),
+        "bird_platform_unsupported"
+    );
+    assert_eq!(
+        connection.command().unwrap_err(),
+        "bird_platform_unsupported"
+    );
+}
