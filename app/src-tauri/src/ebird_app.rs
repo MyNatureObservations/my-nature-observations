@@ -40,17 +40,34 @@ struct Review {
 }
 #[derive(Default)]
 pub(crate) struct ImportState(Mutex<BTreeMap<String, Review>>, AtomicU32);
-pub(crate) struct ConnectionPreference(pub(crate) BirdModule);
+pub(crate) struct ConnectionPreference(BirdModule);
 impl ConnectionPreference {
     pub(crate) fn load(bird_path: std::path::PathBuf) -> Self {
         Self(BirdModule::load(
             bird_path.with_file_name("ebird-connection-v1.json"),
         ))
     }
+
+    pub(crate) fn command(&self) -> Result<std::sync::RwLockReadGuard<'_, bool>> {
+        require_ebird_support()?;
+        self.0.operation()
+    }
 }
 #[tauri::command]
+pub(crate) fn ebird_connection_supported() -> bool {
+    crate::bird_module::bird_module_supported()
+}
+
+fn require_ebird_support() -> Result<()> {
+    if !ebird_connection_supported() {
+        return Err("bird_platform_unsupported".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub(crate) fn ebird_connection_enabled(connection: tauri::State<'_, ConnectionPreference>) -> bool {
-    cfg!(target_os = "macos") && connection.0.enabled()
+    ebird_connection_supported() && connection.0.enabled()
 }
 #[tauri::command]
 pub(crate) async fn set_ebird_connection_enabled(
@@ -58,9 +75,7 @@ pub(crate) async fn set_ebird_connection_enabled(
     enabled: bool,
 ) -> Result<()> {
     use tauri::Manager;
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
+    require_ebird_support()?;
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<ConnectionPreference>()
             .0
@@ -75,7 +90,7 @@ pub(crate) fn ebird_import_epoch(
     connection: tauri::State<'_, ConnectionPreference>,
     slots: tauri::State<'_, ImportState>,
 ) -> Result<u32> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     let _bird = module.command()?;
     Ok(slots.1.load(Ordering::Relaxed))
 }
@@ -185,23 +200,18 @@ fn compare(db: &Connection, input: &[InputVisit]) -> Result<Vec<Change>> {
     }
     Ok(changes)
 }
-#[cfg(all(test, target_os = "macos"))]
-pub(crate) fn prepare(
+fn review_guarded(
     state: &DatabaseState,
     module: &BirdModule,
+    connection: &ConnectionPreference,
     slots: &ImportState,
     generation: u32,
+    epoch: u32,
     input: Vec<InputVisit>,
 ) -> Result<Comparison> {
+    let _connection = connection.command()?;
     let _module = module.command()?;
-    prepare_admitted(state, slots, generation, input)
-}
-fn prepare_admitted(
-    state: &DatabaseState,
-    slots: &ImportState,
-    generation: u32,
-    input: Vec<InputVisit>,
-) -> Result<Comparison> {
+    slots.check_epoch(epoch)?;
     validate(&input)?;
     let path = state.ready_database_path()?;
     let _operation = state.operation(Some(generation))?;
@@ -236,7 +246,7 @@ fn prepare_admitted(
         changes,
     })
 }
-pub(crate) fn confirm(
+fn confirm(
     state: &DatabaseState,
     module: &BirdModule,
     search: &SearchState,
@@ -271,7 +281,7 @@ pub(crate) fn confirm(
     }
     result.map(|_| "committed".into())
 }
-pub(crate) fn status(
+fn status(
     state: &DatabaseState,
     module: &BirdModule,
     slots: &ImportState,
@@ -313,10 +323,15 @@ pub(crate) fn review_ebird_import(
     connection: tauri::State<'_, ConnectionPreference>,
     epoch: u32,
 ) -> Result<Comparison> {
-    let _connection = connection.0.command()?;
-    let _bird = module.command()?;
-    slots.check_epoch(epoch)?;
-    prepare_admitted(&state, &slots, generation, visits)
+    review_guarded(
+        &state,
+        &module,
+        &connection,
+        &slots,
+        generation,
+        epoch,
+        visits,
+    )
 }
 #[tauri::command]
 pub(crate) fn confirm_ebird_import(
@@ -328,8 +343,28 @@ pub(crate) fn confirm_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<String> {
-    let _connection = connection.0.command()?;
-    confirm(&state, &module, &search, &slots, generation, &operation_id)
+    confirm_guarded(
+        &state,
+        &module,
+        &connection,
+        &search,
+        &slots,
+        generation,
+        &operation_id,
+    )
+}
+
+fn confirm_guarded(
+    state: &DatabaseState,
+    module: &BirdModule,
+    connection: &ConnectionPreference,
+    search: &SearchState,
+    slots: &ImportState,
+    generation: u32,
+    id: &str,
+) -> Result<String> {
+    let _connection = connection.command()?;
+    confirm(state, module, search, slots, generation, id)
 }
 #[tauri::command]
 pub(crate) fn ebird_import_status(
@@ -340,7 +375,7 @@ pub(crate) fn ebird_import_status(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<String> {
-    let _connection = connection.0.command()?;
+    let _connection = connection.command()?;
     status(&state, &module, &slots, generation, &operation_id)
 }
 #[tauri::command]
@@ -350,17 +385,26 @@ pub(crate) fn cancel_ebird_import(
     operation_id: String,
     connection: tauri::State<'_, ConnectionPreference>,
 ) -> Result<()> {
-    let _connection = connection.0.command()?;
+    cancel_guarded(&module, &connection, &slots, &operation_id)
+}
+
+fn cancel_guarded(
+    module: &BirdModule,
+    connection: &ConnectionPreference,
+    slots: &ImportState,
+    id: &str,
+) -> Result<()> {
+    let _connection = connection.command()?;
     let _module = module.command()?;
     let mut slots = slots.0.lock().map_err(|_| "ebird_review_failed")?;
-    if slots
-        .get(&operation_id)
-        .is_some_and(|r| r.status == "ready")
-    {
-        slots.remove(&operation_id);
+    if slots.get(id).is_some_and(|r| r.status == "ready") {
+        slots.remove(id);
     }
     Ok(())
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 mod tests;

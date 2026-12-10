@@ -52,7 +52,7 @@ pub(crate) struct Preview {
 const CONFLICT: &str = "bird_weather_context_conflict";
 const EXPIRED: &str = "bird_weather_preview_expired";
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn binding(db: &rusqlite::Connection, request: &Request) -> Result<String, String> {
     request.context.validate()?;
     if !crate::database::ebird_schema::weather_schema(db).map_err(|e| e.to_string())? {
@@ -80,7 +80,7 @@ fn binding(db: &rusqlite::Connection, request: &Request) -> Result<String, Strin
 }
 impl Receipt {
     /// Runs again inside the normal list transaction, before changing its owner.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn check(&self, db: &rusqlite::Connection) -> Result<(), String> {
         if Instant::now() >= self.expires {
             return Err(EXPIRED.into());
@@ -136,7 +136,7 @@ impl PreviewState {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn preview_with(
     state: &DatabaseState,
     previews: &PreviewState,
@@ -234,7 +234,7 @@ pub(crate) async fn preview_bird_visit_weather(
     preview_id: String,
     request: Request,
 ) -> Result<Snapshot<Preview>, String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         use tauri::Manager;
         tauri::async_runtime::spawn_blocking(move || {
@@ -253,7 +253,7 @@ pub(crate) async fn preview_bird_visit_weather(
         .await
         .map_err(|_| EXPIRED.to_owned())?
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (app, generation, preview_id, request);
         Err("bird_platform_unsupported".into())
@@ -269,17 +269,17 @@ pub(crate) fn review_bird_visit_weather(
     request: Request,
 ) -> Result<Snapshot<Preview>, String> {
     let _module_permit = module.command()?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
         review(&state, &previews, generation, &preview_id, &request)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         let _ = (state, previews, generation, preview_id, request);
         Err("bird_platform_unsupported".into())
     }
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn review(
     state: &DatabaseState,
     previews: &PreviewState,
@@ -318,11 +318,11 @@ pub(crate) fn cancel_bird_visit_weather(
     preview_id: String,
 ) -> Result<(), String> {
     let _module_permit = module.command()?;
-    if !cfg!(target_os = "macos") {
-        return Err("bird_platform_unsupported".into());
-    }
     previews.cancel(&preview_id)
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 mod tests;

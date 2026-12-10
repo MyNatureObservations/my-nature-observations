@@ -331,7 +331,7 @@ mod paste_tests {
         assert!(exact_in(&data, &[], "Shared").is_empty());
     }
     #[test]
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn paste_command_contract_preserves_order_unknowns_and_limits() {
         let hits = crate::bird_app::match_bird_paste_names_with_module(
             &crate::bird_module::test_module(true),
@@ -364,7 +364,7 @@ mod paste_tests {
         );
     }
     #[test]
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     fn paste_command_preserves_platform_gate() {
         assert_eq!(
             crate::bird_app::match_bird_paste_names_with_module(

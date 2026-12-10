@@ -141,10 +141,11 @@ pub(crate) fn prepare(path: &Path, entry_id: String) -> Result<Asset, String> {
 }
 impl Asset {
     pub(crate) fn validate(&self) -> Result<(), String> {
+        // Stored paths are inert metadata and may originate on another OS.
         if !id(&self.asset_id)
             || self.entry_id.is_empty()
             || self.entry_id.len() > 16384
-            || !(Path::new(&self.original_path).is_absolute()
+            || !(self.original_path.starts_with('/')
                 || self.original_path.starts_with("\\\\")
                 || (self.original_path.as_bytes().get(1) == Some(&b':')
                     && matches!(self.original_path.as_bytes().get(2), Some(b'/' | b'\\'))))
@@ -156,7 +157,6 @@ impl Asset {
         {
             return Err("photograph_metadata".into());
         }
-        // A saved path is inert metadata and may belong to another platform.
         let (image, format) = decode(&self.preview, 2500, 2500 * 2500)?;
         let mime = if format == ImageFormat::Jpeg {
             "image/jpeg"

@@ -1,4 +1,4 @@
-//! macOS external CSV read. No journal/database state or creation reservations.
+//! Desktop CSV selection and read, independent of the journal database.
 use std::io::Read;
 use tauri::Manager;
 const LIMIT: u64 = 16 * 1024 * 1024;
@@ -7,7 +7,7 @@ pub(crate) fn ebird_preview_available(
     module: tauri::State<'_, crate::bird_module::BirdModule>,
     connection: tauri::State<'_, crate::ebird_app::ConnectionPreference>,
 ) -> bool {
-    let Ok(_connection) = connection.0.command() else {
+    let Ok(_connection) = connection.command() else {
         return false;
     };
     module.command().is_ok()
@@ -38,7 +38,7 @@ pub(crate) async fn preview_ebird_export(
         let connection = app.state::<crate::ebird_app::ConnectionPreference>();
         let slots = app.state::<crate::ebird_app::ImportState>();
         {
-            let _connection = connection.0.command()?;
+            let _connection = connection.command()?;
             let _bird = module.command()?;
             slots.check_epoch(epoch)?;
         }
@@ -55,7 +55,7 @@ pub(crate) async fn preview_ebird_export(
         let Some(path) = path else {
             return Ok(None);
         };
-        let _connection = connection.0.command()?;
+        let _connection = connection.command()?;
         let _permit = module.command()?;
         slots.check_epoch(epoch)?;
         let path = path.into_path().map_err(|_| "ebird_unreadable")?;
@@ -70,7 +70,7 @@ mod tests {
     #[test]
     fn selected_file_is_unchanged_and_utf8_errors_are_explicit() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("synthetic.csv");
+        let path = dir.path().join("Fåglar synthetic.csv");
         let data = b"\xef\xbb\xbfSubmission ID,Count\r\nS1,X\r\n";
         std::fs::write(&path, data).unwrap();
         assert!(read_csv(&path).unwrap().starts_with('\u{feff}'));

@@ -7,10 +7,10 @@
  import {approveBirdDisable,setBirdModule,birdModule,refreshBirdModuleViews} from "$lib/bird-module.svelte";
  import * as m from "$lib/paraglide/messages.js";
  let birdHelpOpen=$state(false),ebirdHelpOpen=$state(false);
- let ebirdEnabled=$state(false),enabled=$state(false),supported=$state(false),loaded=$state(false),error=$state("");
- onMount(()=>{let disposed=false;void Promise.all([invoke<boolean>("bird_module_supported"),invoke<boolean>("bird_module_enabled"),invoke<boolean>("ebird_connection_enabled")]).then(([s,e,connection])=>{if(!disposed){supported=s;enabled=e;ebirdEnabled=connection;loaded=true;}}).catch(()=>{if(!disposed)error="failed";});return()=>{disposed=true;};});
+ let ebirdSupported=$state(false),ebirdEnabled=$state(false),enabled=$state(false),supported=$state(false),loaded=$state(false),error=$state("");
+ onMount(()=>{let disposed=false;void Promise.all([invoke<boolean>("bird_module_supported"),invoke<boolean>("bird_module_enabled"),invoke<boolean>("ebird_connection_supported"),invoke<boolean>("ebird_connection_enabled")]).then(([s,e,sourceSupported,connection])=>{if(!disposed){supported=s;enabled=e;ebirdSupported=sourceSupported;ebirdEnabled=connection;loaded=true;}}).catch(()=>{if(!disposed)error="failed";});return()=>{disposed=true;};});
  async function changeConnection(){
-  if(!enabled||!loaded||birdModule.changing)return;
+  if(!ebirdSupported||!enabled||!loaded||birdModule.changing)return;
   const next=!ebirdEnabled;
   error="";
   birdModule.changing=true;
@@ -61,6 +61,7 @@
   <p id="bird-module-description" class="help-text" hidden={!birdHelpOpen}>{m.modules_birds_explanation({}, {locale:language.current})}</p>
   <input id="bird-module-switch" type="checkbox" role="switch" checked={enabled} disabled={!loaded||birdModule.changing} onchange={(event)=>{event.currentTarget.checked=enabled;void change();}}/>
  </div>
+ {#if ebirdSupported}
  <div class="source-setting setting-row">
   <label for="ebird-connection-switch">{m.modules_ebird({}, {locale:language.current})}</label>
   <button type="button" class="setting-help" aria-label={m.modules_ebird_help({}, {locale:language.current})} aria-expanded={ebirdHelpOpen} aria-controls="ebird-connection-description" onclick={()=>ebirdHelpOpen=!ebirdHelpOpen}><span aria-hidden="true">?</span></button>
@@ -68,6 +69,7 @@
   <input id="ebird-connection-switch" type="checkbox" role="switch" aria-describedby={!enabled?"ebird-connection-dependency":undefined} checked={ebirdEnabled} disabled={!enabled||!loaded||birdModule.changing} onchange={(event)=>{event.currentTarget.checked=ebirdEnabled;void changeConnection();}}/>
   {#if !enabled}<p id="ebird-connection-dependency">{m.modules_ebird_dependency({}, {locale:language.current})}</p>{/if}
  </div>
+ {/if}
  {#if error}<p role="alert">{error==="busy"?m.modules_pending({}, {locale:language.current}):m.modules_failed({}, {locale:language.current})}</p>{/if}
 </details>
 </section>

@@ -12,17 +12,18 @@ mod startup_error;
 mod backup;
 mod bird_app;
 mod bird_module;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[allow(dead_code)]
+mod bird_observations;
 mod bird_photos;
 #[allow(dead_code)] // Shared persistence and frozen archive contracts.
 mod bird_visit_weather;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+    allow(dead_code)
+)]
 mod bird_weather_fetch;
 mod database;
-mod species_registry;
-// Internal schema-5 persistence; no command or UI registration.
-#[cfg(target_os = "macos")]
-#[allow(dead_code)]
-mod bird_observations;
 mod database_state;
 mod export_app;
 mod import_app;
@@ -32,6 +33,7 @@ mod journal_search;
 #[cfg(target_os = "macos")]
 mod macos_menu;
 mod manual_backup;
+mod species_registry;
 // Open-export engine; the app boundary retains its read-only source owner.
 #[allow(dead_code)]
 mod open_export;
@@ -211,6 +213,7 @@ pub fn run() {
             place_registry::set_journal_place,
             place_registry::read_weather_default_place,
             place_registry::set_weather_default_place,
+            ebird_app::ebird_connection_supported,
             ebird_app::ebird_connection_enabled,
             ebird_app::set_ebird_connection_enabled,
             ebird_app::ebird_import_epoch,

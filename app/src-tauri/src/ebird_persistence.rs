@@ -586,6 +586,8 @@ pub(crate) fn validate(db: &Connection) -> Result<()> {
     }
     Ok(())
 }
-#[cfg(test)]
-#[cfg(target_os = "macos")]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
 pub(crate) mod tests;

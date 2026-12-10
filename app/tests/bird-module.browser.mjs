@@ -12,7 +12,7 @@ import {svelte} from '@sveltejs/vite-plugin-svelte';
 const root=fileURLToPath(new URL('..',import.meta.url));
 test('rendered module toggle is default-off, keyboard accessible and failure-safe',async t=>{
  const modules={
- 'module-api':`export async function invoke(command,args){window.calls??=[];window.calls.push(command);if(command==='bird_module_supported')return true;if(command==='ebird_connection_enabled')return window.connectionEnabled??false;if(command==='set_ebird_connection_enabled'){window.connectionEnabled=args.enabled;return;}if(command==='bird_module_enabled')return window.enabled??false;if(command==='set_bird_module_enabled'){if(window.failSetting)throw Error('disk');window.enabled=args.enabled;if(window.loseResponse)throw Error('lost response');return;}throw Error(command);}`,
+ 'module-api':`export async function invoke(command,args){window.calls??=[];window.calls.push(command);if(command==='bird_module_supported')return true;if(command==='ebird_connection_supported')return !new URLSearchParams(location.search).has('birds-only');if(command==='ebird_connection_enabled')return window.connectionEnabled??false;if(command==='set_ebird_connection_enabled'){window.connectionEnabled=args.enabled;return;}if(command==='bird_module_enabled')return window.enabled??false;if(command==='set_bird_module_enabled'){if(window.failSetting)throw Error('disk');window.enabled=args.enabled;if(window.loseResponse)throw Error('lost response');return;}throw Error(command);}`,
  'module-navigation':`export async function goto(path){window.destination=path;}`,
  'module-page':`export const page={url:new URL('https://mno.invalid/')};`,
  'bird-main':`import {setLocale} from '${root}/src/lib/paraglide/runtime.js';setLocale('sv',{reload:false});import {language} from '${root}/src/lib/language.svelte.ts';language.current='sv';window.setTestLanguage=locale=>language.current=locale;import {mount} from 'svelte';import Fixture from '${root}/tests/fixtures/BirdModuleSetting.svelte';mount(Fixture,{target:document.getElementById('app')});`
@@ -33,7 +33,7 @@ test('rendered module toggle is default-off, keyboard accessible and failure-saf
  const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});assert.equal(result.exceptionDetails,undefined,JSON.stringify(result.exceptionDetails));return result.result.value;};
  const wait=condition=>evaluate(`new Promise((resolve,reject)=>{const end=performance.now()+15000;function check(){if(${condition})resolve(true);else if(performance.now()>end)reject(Error('Form readiness timed out'));else requestAnimationFrame(check);}check();})`);
  await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1100,height:900,deviceScaleFactor:1,mobile:false});
- await send('Page.navigate',{url:`http://127.0.0.1:${server.httpServer.address().port}/bird-module-test`});await wait('document.querySelector("input[type=checkbox]")');
+ await send('Page.navigate',{url:`http://127.0.0.1:${server.httpServer.address().port}/bird-module-test`});await wait('document.querySelector("#ebird-connection-switch:disabled")');
  const click=async expression=>{const point=await evaluate(`(()=>{const node=(${expression});node.scrollIntoView({block:'center'});const r=node.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});};
 
  assert.equal(await evaluate('document.querySelector("details").open'),false);
@@ -102,4 +102,12 @@ test('rendered module toggle is default-off, keyboard accessible and failure-saf
  await click('document.querySelector("input")');await wait(sourceSwitch+'.disabled');
  assert.equal(await evaluate(sourceSwitch+'.checked'),true);
  assert.equal(await evaluate('window.connectionEnabled'),true);
+
+ await send('Page.navigate',{url:`http://127.0.0.1:${server.httpServer.address().port}/bird-module-test?birds-only`});
+ await wait('location.search==="?birds-only" && document.querySelector("#bird-module-switch:enabled")');
+ assert.equal(await evaluate('document.querySelector("#ebird-connection-switch") === null'),true);
+ await evaluate('document.querySelector("summary").click()');
+ await click('document.querySelector("#bird-module-switch")');
+ await wait('document.querySelector("#bird-module-switch").checked');
+ assert.equal(await evaluate('document.querySelector("#ebird-connection-switch") === null'),true);
 });

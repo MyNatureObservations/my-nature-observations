@@ -1,4 +1,27 @@
 use super::*;
+
+fn enabled_connection() -> ConnectionPreference {
+    ConnectionPreference(crate::bird_module::test_module(true))
+}
+
+fn prepare(
+    state: &DatabaseState,
+    module: &BirdModule,
+    slots: &ImportState,
+    generation: u32,
+    visits: Vec<InputVisit>,
+) -> Result<Comparison> {
+    review_guarded(
+        state,
+        module,
+        &enabled_connection(),
+        slots,
+        generation,
+        slots.1.load(Ordering::Relaxed),
+        visits,
+    )
+}
+
 fn input(id: &str) -> InputVisit {
     InputVisit {
         submission_id: id.into(),
@@ -24,8 +47,7 @@ fn input(id: &str) -> InputVisit {
 }
 fn fixture() -> (tempfile::TempDir, DatabaseState, std::path::PathBuf) {
     let root = tempfile::TempDir::new().unwrap();
-    let (state, path) =
-        crate::ebird_persistence::tests::fixture_at_schema(&root.path().join("journal"), 13);
+    let (state, path) = store::tests::fixture_at(&root.path().join("journal"));
     (root, state, path)
 }
 #[test]
@@ -45,8 +67,19 @@ fn confirmed_import_comparison_noop_status_cancel_and_stale_reviews() {
     .unwrap();
     assert!(review.changes.iter().all(|c| c.kind == "new"));
     assert_eq!(std::fs::read(&path).unwrap(), original);
-    // Cancelling a review drops only its transient capability.
-    slots.0.lock().unwrap().remove(&review.operation_id);
+    cancel_guarded(&module, &enabled_connection(), &slots, &review.operation_id).unwrap();
+    assert!(
+        confirm_guarded(
+            &state,
+            &module,
+            &enabled_connection(),
+            &search,
+            &slots,
+            1,
+            &review.operation_id
+        )
+        .is_err()
+    );
     assert_eq!(
         status(&state, &module, &slots, 1, &review.operation_id).unwrap(),
         "unknown"
@@ -89,8 +122,20 @@ fn confirmed_import_comparison_noop_status_cancel_and_stale_reviews() {
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
     let mut change = input("S100");
     change.rows[0].insert("Count".into(), "4".into());
-    let review = prepare(&state, &module, &slots, 1, vec![change]).unwrap();
+    let review = prepare(&state, &module, &slots, 1, vec![change.clone()]).unwrap();
     assert_eq!(review.changes[0].kind, "changed");
+    confirm_guarded(
+        &state,
+        &module,
+        &enabled_connection(),
+        &search,
+        &slots,
+        1,
+        &review.operation_id,
+    )
+    .unwrap();
+    let review = prepare(&state, &module, &slots, 1, vec![change]).unwrap();
+    assert_eq!(review.changes[0].kind, "unchanged");
     crate::ebird_persistence::import(&state, &search, &module, 1, &[input("S102")]).unwrap();
     let before = std::fs::read(&path).unwrap();
     assert_eq!(
@@ -107,9 +152,38 @@ fn confirmed_import_comparison_noop_status_cancel_and_stale_reviews() {
 fn expired_disabled_and_reenabled_reviews_cannot_write() {
     let (_root, state, path) = fixture();
     let module = crate::bird_module::test_module(true);
+    assert!(ebird_connection_supported());
+    let disabled_connection = ConnectionPreference(crate::bird_module::test_module(false));
     let slots = ImportState::default();
     let before = std::fs::read(&path).unwrap();
+    assert_eq!(
+        review_guarded(
+            &state,
+            &module,
+            &disabled_connection,
+            &slots,
+            1,
+            0,
+            vec![input("S100")]
+        )
+        .err()
+        .unwrap(),
+        "bird_module_disabled"
+    );
     let review = prepare(&state, &module, &slots, 1, vec![input("S100")]).unwrap();
+    assert_eq!(
+        confirm_guarded(
+            &state,
+            &module,
+            &disabled_connection,
+            &SearchState::default(),
+            &slots,
+            1,
+            &review.operation_id
+        )
+        .unwrap_err(),
+        "bird_module_disabled"
+    );
     slots
         .0
         .lock()
@@ -140,6 +214,20 @@ fn expired_disabled_and_reenabled_reviews_cannot_write() {
     );
     let review = prepare(&state, &module, &slots, 1, vec![input("S100")]).unwrap();
     slots.invalidate().unwrap();
+    assert_eq!(
+        review_guarded(
+            &state,
+            &module,
+            &enabled_connection(),
+            &slots,
+            1,
+            0,
+            vec![input("S100")]
+        )
+        .err()
+        .unwrap(),
+        "ebird_review_stale"
+    );
     assert!(
         confirm(
             &state,
@@ -155,7 +243,7 @@ fn expired_disabled_and_reenabled_reviews_cannot_write() {
 }
 
 #[test]
-fn confirmed_import_reopens_and_survives_both_archive_paths() {
+fn confirmed_import_with_foreign_photo_metadata_reopens_and_survives_both_archive_paths() {
     use std::{
         fs::File,
         sync::{Arc, atomic::AtomicBool},
@@ -164,15 +252,55 @@ fn confirmed_import_reopens_and_survives_both_archive_paths() {
     let module = crate::bird_module::test_module(true);
     let slots = ImportState::default();
     let search = SearchState::default();
-    let review = prepare(
+    let connection = enabled_connection();
+    // Both photo tables must validate even though these original paths are only metadata.
+    let foreign = if cfg!(windows) {
+        "/home/synthetic/photos/Lake å.png"
+    } else {
+        r"C:\Users\Synthetic\Pictures\Lake å.png"
+    };
+    let photos = |db: &Connection| {
+        ["journal_image_assets", "bird_row_photos"].map(|table| {
+            db.query_row(
+                &format!("SELECT original_path, preview FROM {table}"),
+                [],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
+            )
+            .unwrap()
+        })
+    };
+    let db = crate::database::open_existing(&path).unwrap();
+    let before = photos(&db);
+    db.execute(
+        "UPDATE journal_image_assets SET original_path=?1",
+        [foreign],
+    )
+    .unwrap();
+    db.execute("UPDATE bird_row_photos SET original_path=?1", [foreign])
+        .unwrap();
+    db.close().unwrap();
+    std::fs::remove_file(root.path().join("disposable-original.png")).unwrap();
+    let expected_photos = before.map(|(_, preview)| (foreign.to_owned(), preview));
+    let review = review_guarded(
         &state,
         &module,
+        &connection,
         &slots,
         1,
+        0,
         vec![input("S100"), input("S101")],
     )
     .unwrap();
-    confirm(&state, &module, &search, &slots, 1, &review.operation_id).unwrap();
+    confirm_guarded(
+        &state,
+        &module,
+        &connection,
+        &search,
+        &slots,
+        1,
+        &review.operation_id,
+    )
+    .unwrap();
     // Simulate an uncertain commit reply; status proves content without replaying writes.
     slots
         .0
@@ -199,6 +327,7 @@ fn confirmed_import_reopens_and_survives_both_archive_paths() {
     drop(db);
     let reopened = crate::database::open_existing(&path).unwrap();
     assert_eq!(store::records(&reopened).unwrap(), expected);
+    assert_eq!(photos(&reopened), expected_photos);
     drop(reopened);
     let restored =
         crate::backup::restore::prepare_candidate(&backup, Arc::new(AtomicBool::new(false)))
@@ -207,6 +336,7 @@ fn confirmed_import_reopens_and_survives_both_archive_paths() {
         store::records(restored.source().unwrap()).unwrap(),
         expected
     );
+    assert_eq!(photos(restored.source().unwrap()), expected_photos);
     assert_eq!(
         crate::storage_content::verified_snapshot_v14(restored.source().unwrap(), &flag).unwrap(),
         proof
@@ -220,6 +350,7 @@ fn confirmed_import_reopens_and_survives_both_archive_paths() {
     .unwrap();
     let db = crate::database::open_existing(imported.path()).unwrap();
     assert_eq!(store::records(&db).unwrap(), expected);
+    assert_eq!(photos(&db), expected_photos);
     assert_eq!(imported.proof().sha256, proof.sha256);
     assert!(!connection.0.enabled());
 }
@@ -232,9 +363,9 @@ fn connection_defaults_off_and_is_isolated_from_bird_and_production_preferences(
     let bird = BirdModule::load(dev.clone());
     let connection = ConnectionPreference::load(dev.clone());
     let slots = ImportState::default();
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     bird.set(true, || Ok(())).unwrap();
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     connection.0.set(true, || slots.invalidate()).unwrap();
     assert!(ConnectionPreference::load(dev.clone()).0.enabled());
     assert!(!ConnectionPreference::load(production).0.enabled());
@@ -243,6 +374,100 @@ fn connection_defaults_off_and_is_isolated_from_bird_and_production_preferences(
     assert!(connection.0.enabled());
     bird.set(true, || slots.invalidate()).unwrap();
     assert!(ConnectionPreference::load(dev).0.enabled());
+}
+
+#[cfg(windows)]
+#[test]
+fn ebird_import_uses_windows_selected_generation() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("journal");
+    let (state, path) = store::tests::fixture_at(&root);
+    let legacy = root.join("mno.sqlite");
+    let selection = root.join("generation-selection.json");
+    let legacy_before = std::fs::read(&legacy).unwrap();
+    let selection_before = std::fs::read(&selection).unwrap();
+    assert_eq!(
+        path.parent().unwrap().parent().unwrap(),
+        root.join("generations").canonicalize().unwrap()
+    );
+    let module = crate::bird_module::test_module(true);
+    let connection = enabled_connection();
+    let slots = ImportState::default();
+    let search = SearchState::default();
+    let visits = vec![input("S100"), input("S101")];
+    let review = |generation, epoch| {
+        review_guarded(
+            &state,
+            &module,
+            &connection,
+            &slots,
+            generation,
+            epoch,
+            visits.clone(),
+        )
+    };
+    let commit = |review: &Comparison| {
+        confirm_guarded(
+            &state,
+            &module,
+            &connection,
+            &search,
+            &slots,
+            review.generation,
+            &review.operation_id,
+        )
+    };
+    let active_before = std::fs::read(&path).unwrap();
+    let first = review(1, 0).unwrap();
+    assert_eq!(first.changes.len(), 2);
+    assert!(first.changes.iter().all(|change| change.kind == "new"));
+    assert_eq!(std::fs::read(&path).unwrap(), active_before);
+    assert_eq!(commit(&first).unwrap(), "committed");
+    let active_saved = std::fs::read(&path).unwrap();
+    assert_ne!(active_saved, active_before);
+    let repeat = review(1, 0).unwrap();
+    assert_eq!(repeat.changes.len(), 2);
+    assert!(
+        repeat
+            .changes
+            .iter()
+            .all(|change| change.kind == "unchanged")
+    );
+    assert_eq!(commit(&repeat).unwrap(), "committed");
+    assert_eq!(std::fs::read(&path).unwrap(), active_saved);
+
+    let invalidated = review(1, 0).unwrap();
+    slots.invalidate().unwrap();
+    assert_eq!(commit(&invalidated).unwrap_err(), "ebird_review_expired");
+    let stale = review(1, 1).unwrap();
+    state.set_generation_for_test(2);
+    assert_eq!(
+        commit(&stale).unwrap_err(),
+        crate::database_state::GENERATION_CONFLICT
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), active_saved);
+    drop(state);
+
+    let reopened = DatabaseState::default();
+    assert_eq!(reopened.initialize_startup(&root).unwrap(), path);
+    let db = crate::database::open_existing(&reopened.ready_database_path().unwrap()).unwrap();
+    let records = store::records(&db).unwrap();
+    assert_eq!(
+        records
+            .iter()
+            .filter(|r| matches!(r, Record::Visit { .. }))
+            .count(),
+        2
+    );
+    assert_eq!(
+        records
+            .iter()
+            .filter(|r| matches!(r, Record::Row { active: true, .. }))
+            .count(),
+        2
+    );
+    assert_eq!(std::fs::read(selection).unwrap(), selection_before);
+    assert_eq!(std::fs::read(legacy).unwrap(), legacy_before);
 }
 
 #[test]
@@ -258,7 +483,7 @@ fn disable_waits_for_admitted_commit_and_reenable_rejects_old_review_and_picker(
     let search = SearchState::default();
     std::thread::scope(|scope| {
         let (admitted, started) = std::sync::mpsc::channel();
-        let permit = connection.0.command().unwrap();
+        let permit = connection.command().unwrap();
         let (setting, reviews) = (&connection, &slots);
         let disable = scope.spawn(move || {
             admitted.send(()).unwrap();
@@ -270,7 +495,7 @@ fn disable_waits_for_admitted_commit_and_reenable_rejects_old_review_and_picker(
         drop(permit);
         disable.join().unwrap();
     });
-    assert!(connection.0.command().is_err());
+    assert!(connection.command().is_err());
     let saved = std::fs::read(&path).unwrap();
     assert_eq!(
         store::records(&crate::database::open_existing(&path).unwrap())

@@ -64,9 +64,13 @@ fn fixture() -> (tempfile::TempDir, DatabaseState, std::path::PathBuf) {
     let (state, path) = fixture_at(&temp.path().join("journal"));
     (temp, state, path)
 }
-fn fixture_at(root: &std::path::Path) -> (DatabaseState, std::path::PathBuf) {
-    fixture_at_schema(root, 13)
+pub(crate) fn fixture_at(root: &std::path::Path) -> (DatabaseState, std::path::PathBuf) {
+    let state = DatabaseState::default();
+    let path = state.initialize_startup(root).unwrap();
+    seed_fixture(root, &state, &path);
+    (state, path)
 }
+#[cfg(target_os = "macos")]
 pub(crate) fn fixture_at_schema(
     root: &std::path::Path,
     schema: u32,
@@ -78,7 +82,12 @@ pub(crate) fn fixture_at_schema(
         state.initialize_schema13_startup(root)
     }
     .unwrap();
-    let db = database::open_existing(&path).unwrap();
+    seed_fixture(root, &state, &path);
+    (state, path)
+}
+
+fn seed_fixture(root: &std::path::Path, state: &DatabaseState, path: &std::path::Path) {
+    let db = database::open_existing(path).unwrap();
     for id in ["entry", "other"] {
         db.execute("INSERT INTO journal_entries VALUES(?1,'2026-11-21','Synthetic journal','{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}',2,'c','u')",[id]).unwrap();
     }
@@ -116,7 +125,7 @@ pub(crate) fn fixture_at_schema(
         comment: Some("Manual row comment".into()),
     }];
     let list = crate::bird_observations::create(
-        &state,
+        state,
         &SearchState::default(),
         1,
         "2026-11-21",
@@ -125,7 +134,7 @@ pub(crate) fn fixture_at_schema(
         Some("entry"),
     )
     .unwrap();
-    let db = database::open_existing(&path).unwrap();
+    let db = database::open_existing(path).unwrap();
     let context = crate::bird_visit_weather::context(&db, &list).unwrap();
     let weather = crate::bird_visit_weather::Record::new(
         &list,
@@ -146,7 +155,6 @@ pub(crate) fn fixture_at_schema(
     .unwrap();
     tx.commit().unwrap();
     db.close().unwrap();
-    (state, path)
 }
 fn saved(path: &std::path::Path) -> Vec<Record> {
     let db = database::open_existing(path).unwrap();
@@ -363,12 +371,17 @@ fn ebird_manual_paths_cannot_edit_source_and_deleting_journal_keeps_visits() {
     assert_eq!(saved(&path), after);
 }
 #[test]
-fn ebird_backups_exports_and_older_reader_normalization() {
+fn ebird_backups_exports_preserve_source_and_local_records() {
     use std::{fs::File, sync::Arc};
     let (temp, state, path) = fixture();
     apply(&state, &[input("S100")]).unwrap();
     additions(&path);
     let prior = saved(&path);
+    let mut expanded = input("S100");
+    let mut transient = expanded.rows[0].clone();
+    transient.insert("Scientific Name".into(), "Synthetic second taxon".into());
+    expanded.rows.push(transient);
+    apply(&state, &[expanded]).unwrap();
     apply(&state, &[input("S101")]).unwrap();
     let mut changed = input("S100");
     changed.rows[0].insert("Count".into(), "5".into());
@@ -379,6 +392,11 @@ fn ebird_backups_exports_and_older_reader_normalization() {
     changed.rows[0].insert("ML Catalog Numbers".into(), "10002 10003".into());
     apply(&state, &[changed]).unwrap();
     let expected = saved(&path);
+    assert!(
+        expected
+            .iter()
+            .any(|r| matches!(r, Record::Row { active: false, .. }))
+    );
     for record in &prior {
         match record {
             Record::Addition { .. } | Record::Link { .. } => assert!(expected.contains(record)),
@@ -418,25 +436,6 @@ fn ebird_backups_exports_and_older_reader_normalization() {
     assert_eq!(candidate.proof().sha256, proof.sha256);
     assert_eq!(saved(candidate.path()), expected);
     drop(candidate);
-    // Older schema12 export normalizes to a verified schema13 with empty eBird tables.
-    let old = DatabaseState::default();
-    let oldpath = old
-        .initialize_schema12_startup(&temp.path().join("old"))
-        .unwrap();
-    let mut db =
-        Connection::open_with_flags(&oldpath, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    let oldexport = temp.path().join("older.mno-export");
-    crate::open_export::export(&mut db, &oldexport, &flag).unwrap();
-    db.close().unwrap();
-    let candidate = crate::open_import::build_for_schema13(
-        &mut File::open(oldexport).unwrap(),
-        temp.path(),
-        &flag,
-        13,
-    )
-    .unwrap();
-    assert!(saved(candidate.path()).is_empty());
-    assert_eq!(candidate.proof().version, 14);
     assert_eq!(saved(&path), expected);
 }
 
@@ -505,6 +504,7 @@ fn ebird_reordered_unchanged_rows_keep_identity_but_disappearing_rows_keep_addit
         1
     );
 }
+#[cfg(target_os = "macos")]
 #[test]
 fn ebird_archive_activation_preserves_replaced_content_and_restarts() {
     use std::{fs, sync::Arc};
