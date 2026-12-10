@@ -37,7 +37,8 @@ arguments and before arguments forwarded to the application.
 
 ## Release Rust baseline
 
-Rust 1.100.0 is the candidate shared release baseline, pinned to upstream commit
+Rust 1.100.0 is the verified baseline for the accepted C11 internal packages,
+pinned to upstream commit
 `0ef1bc386059596dada8fb65b50425aab2ea637a`. The offline notices generator
 recognizes the official Rustup profile on the reviewed macOS arm64, Windows x64
 and Linux x64 GNU targets. Fedora 45 x86_64 GNU has a separate profile bound to
@@ -69,8 +70,9 @@ provenance with the current evidence. Reuse unchanged evidence only after
 byte-level checksum confirmation. Add positive profile tests and negative tests
 for unknown provenance, target/version mismatch, and missing, modified or extra
 runtime files. Keep package inspection as the final check for what is actually
-distributed. The 1.100.0 baseline remains a candidate until its CI and package
-verification are complete.
+distributed. R5 closed on 10 December 2026 after CI and internal package
+verification for the reviewed profiles. The four accepted packages and their
+profile boundaries are recorded in the [Step 199B closure record](MNO_C11_Windows_Release_Candidate.md#step-199b-formal-milestone-closure).
 
 ## macOS v0.1 deployment baseline and test policy — 2026-11-02
 

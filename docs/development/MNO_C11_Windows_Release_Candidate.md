@@ -56,7 +56,7 @@ cargo about --version
 
 This frozen RC1 source revision remains paired with Rust 1.99.1 and upstream
 compiler commit `58cf8f9c35b355199727627d07ae34a4e2846d67`. The current CI
-release baseline is a separate candidate; the `windows-rc1` job has its own
+release baseline applies to current source. The `windows-rc1` job has its own
 1.99.1 environment pin and checks both version and compiler commit before
 building this older source.
 
@@ -448,8 +448,8 @@ remaining stage. Follow the
 | Stage | Status and scope |
 | --- | --- |
 | 1 — Basic Windows upgrade | **PASS.** Same-version replacement and the direct upgrade from the published 0.1.0 Preview passed the core-journal checks above. |
-| 2 — Shared protected schema upgrade | Adapt and verify the shared protected transition from schema 4 to 13 on Windows and Linux. Keep the bird module disabled on both platforms throughout this stage. |
-| 3 — Bird module and eBird | Adapt the platform gates and verify the existing bird and eBird functionality on Windows and Linux. The module remains optional and off by default. |
+| 2 — Shared protected schema upgrade | **COMPLETE / PASS.** Stage 2E closed in [Step 199B](#step-199b-formal-milestone-closure). The agreed scope was to adapt and verify the shared protected transition from schema 4 to 13 on Windows and Linux. The bird module stayed disabled on both platforms throughout this stage. |
+| 3 — Bird module and eBird | **Next, subject to owner review.** Adapt the platform gates and verify the existing bird and eBird functionality on Windows and Linux. The module remains optional and off by default. |
 | 4 — Full functional parity and release preparation | Adapt Open Import for Windows and Linux, verify the remaining features against macOS 0.4.0, review security and packaging, and prepare public releases for both platforms. |
 
 The bird module and Open Import are intentionally unavailable in this
@@ -658,7 +658,7 @@ release review items. The accepted installer remains internal.
 
 Windows manual acceptance for the 8 December package is complete. The later
 macOS regression verification and targeted Windows Rust 1.100.0 acceptance
-are recorded below. Overall Stage 2E remains open for Step 199.
+are recorded below, with the formal Stage 2E decision in Step 199B.
 
 ### Stage 2E — Fedora 45 KDE manual acceptance, 9 December 2026 — PASS
 
@@ -761,8 +761,8 @@ apply to the tested Fedora 45 environment and local Btrfs filesystem.
 Preserve the test profiles, backups, exports, build artifacts and logs.
 
 Fedora Stage 2E manual acceptance and R4A Fedora RPM build and package
-verification are complete. Ubuntu verification is recorded below. C11 Stage 2
-and the Rust 1.100.0 transition remain open. Stage 3 remains pending.
+verification are complete. Ubuntu verification and the consolidated Step 199B
+closure are recorded below.
 
 ### Stage 2E — Ubuntu 26.04.1 GNOME manual acceptance, 9 December 2026 — PASS
 
@@ -881,7 +881,7 @@ remains deferred to Stage 4. Physical power-loss durability remains untested.
 
 Ubuntu R4B package verification and Ubuntu Stage 2E manual acceptance are
 complete. The subsequent official Rustup 1.100.0 Windows x64 NSIS verification
-is recorded below. Overall Stage 2E and R5 remain open for Step 199.
+and the formal Stage 2E and R5 decisions are recorded below.
 
 ### Stage 2E — Historical macOS arm64 acceptance baseline, 9 December 2026
 
@@ -1106,17 +1106,16 @@ The owner reported unchanged checksums for all three existing archives through
 
 The corrected macOS internal package and targeted manual acceptance passed.
 The subsequent official Rustup 1.100.0 Windows x64 NSIS verification is
-recorded below. Overall C11 Stage 2E and Rust transition R5 remain open for
-Step 199. Full Linux Restore UI remains
-deferred to Stage 4. Physical power-loss durability and practical macOS 13
-compatibility remain untested. The macOS app is ad-hoc signed, and public
+recorded below, with the formal Stage 2E and R5 decisions in Step 199B.
+Full Linux Restore UI remains deferred to Stage 4. Physical power-loss
+durability and practical macOS 13 compatibility remain untested. The macOS app is ad-hoc signed, and public
 signing and notarization remain outside this acceptance. The three existing
 npm advisories (one low, one moderate and one high) and the Import Recovery
 classifier finding remain open.
 
 ### Stage 2 — R3 Rust 1.100.0 implementation and CI verification — COMPLETE
 
-The candidate shared baseline uses official Rustup Rust and Cargo **1.100.0**
+The verified official Rustup profile uses Rust and Cargo **1.100.0**
 at Rust source commit `0ef1bc386059596dada8fb65b50425aab2ea637a`.
 The separately reviewed Fedora 45 x86_64 GNU profile pins the Rust, Cargo
 and `rust-std-static` RPMs and their source RPM provenance to Koji build
@@ -1167,8 +1166,8 @@ R4A Fedora x86_64 RPM, R4B Ubuntu amd64 DEB and both internal macOS arm64
 DMGs passed package verification. The corrected macOS package also passed
 targeted manual acceptance. Official Rustup 1.100.0 Windows x64 NSIS package
 verification and targeted acceptance passed in Step 198, as recorded below.
-Final consolidated review and documentation remain required in Step 199 for
-C11 Stage 2E and Rust transition R5 closure.
+The consolidated review and formal closure decisions are recorded under
+Step 199B below.
 
 ### Stage 2E — Windows x64 Rust 1.100.0 build and targeted acceptance — PASS
 
@@ -1323,10 +1322,61 @@ and SHA-256 comparisons. No new full `integrity_check` or
 functional checks during manual acceptance. Offline resource validation
 belongs to the separate package verification.
 
-Step 198 is complete. Overall Stage 2E and Rust transition R5 remain
-open for consolidated review and closure in Step 199. Historical failures,
-platform limitations, the deferred Import Recovery classifier finding,
+Step 198 is complete. The consolidated Stage 2E and R5 decisions follow.
+Historical failures, platform limitations, the deferred Import Recovery classifier finding,
 and the outstanding public packaging work remain recorded above.
+
+### Step 199B formal milestone closure
+
+On **10 December 2026**, the owner approved formal closure following the
+consolidated Step 199A review. The review found no remaining blockers under
+the documented internal acceptance criteria.
+
+- **R5 — Rust 1.100.0 transition: COMPLETE / PASS.** R3 CI and the four
+  internal package verifications established the reviewed Rust and Cargo
+  provenance, target runtime inventories, and packaged notices and sources.
+- **C11 Stage 2E — Practical cross-platform acceptance: COMPLETE / PASS.**
+  The platform records cover the agreed Preview upgrade, protected
+  schema 4-to-13 migration, journal persistence, Backup and Open Export,
+  and platform-specific Restore or isolated recovery.
+
+The four accepted internal MNO 0.4.0 packages were built from different
+source revisions. The linked platform records contain the exact filenames,
+SHA-256 checksums, technical verification and owner acceptance evidence.
+
+| Platform | Accepted source revision | Verified Rust profile | Evidence |
+| --- | --- | --- | --- |
+| macOS Apple Silicon | `c1ed34baa0240ae61a8ec838a11ccaf3b9b63ab7` | Official Rustup 1.100.0 | [Corrected DMG and Steps 196–197H](#stage-2e--corrected-macos-arm64-package-and-targeted-acceptance--pass) |
+| Windows 11 x64 | `ee6ed9cdfb597d3c0568eda3675ed3df72169cd4` | Official Rustup 1.100.0 | [NSIS and Steps 198A–198E](#stage-2e--windows-x64-rust-11000-build-and-targeted-acceptance--pass) |
+| Fedora 45 x86_64 | `d0270145a9cbd33b473f3914162992e8530d683a` | Reviewed Fedora Rust 1.100.0 RPM profile | [R4A RPM and Fedora acceptance](#stage-2e--fedora-45-kde-manual-acceptance-9-december-2026--pass) |
+| Ubuntu 26.04.1 LTS amd64 | `a69b72f3ac9014d7b4f385cefd2b88f4999fa546` | Official Rustup 1.100.0 | [R4B DEB and Ubuntu acceptance](#stage-2e--ubuntu-26041-gnome-manual-acceptance-9-december-2026--pass) |
+
+Step 199A directly compared the retained Windows installer hashes and
+manifest. It relied on the historical technical records for macOS and Linux
+package verification and on the documented owner-performed manual checks
+for all four platforms. The historical Windows full checklist and macOS
+baseline supplement the targeted checks on the final Windows and corrected
+macOS packages. The historical macOS schema-4 Restore failure remains in
+the record. First-Recovery admission passed on the corrected package.
+
+Public signing, notarization and downloaded-artifact verification remain
+release work, along with npm advisory disposition and the macOS STABS and
+build-path findings. Older OS compatibility, local filesystem coverage and
+physical power-loss evidence retain their documented limits. Full Linux
+Restore UI, the Import Recovery classifier finding and platform feature gates
+remain tracked. The macOS Open Import and eBird evidence covers the agreed
+manual preview and cancellation boundary. The final Windows database
+evidence covers read-only SQLite headers and SHA-256 comparisons. These
+milestones approve the recorded internal packages. Public distribution
+requires its own review.
+
+C11 remains in progress. Stage 3, Bird module and eBird on Windows and Linux,
+is next, subject to owner review before implementation. Stage 4 retains its
+scope in the staged roadmap above. Continue using shared functionality by
+default across macOS, Windows and Linux, with platform-specific code where
+justified. Consider all three platforms from the start, verify their behavior
+during development, and keep changes and verification proportionate to each
+stage.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
