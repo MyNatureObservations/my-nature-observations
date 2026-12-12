@@ -1587,12 +1587,119 @@ and MNO Open Import were outside this acceptance. Full Linux Restore and
 MNO Open Import remain Stage 4 work. These limitations did not block
 Ubuntu closure.
 
+#### Step 207B — Fedora Stage 3E practical acceptance, 12 December 2026 — COMPLETE / PASS
+
+On 12 December 2026 the owner formally accepted and closed Step 207B
+as **COMPLETE / PASS** on Fedora 45 KDE x86_64. The owner reported PASS
+for A–J. No mandatory acceptance gaps remain. All remaining Stage 3E
+packages must use the same fixed implementation revision below.
+
+The unsigned internal MNO 0.4.0 RPM was built from the fixed integrated
+revision `b9c1a85b751e63b9812931e0815e959a2f3a42c5` with the approved
+native Fedora RPM Rust and Cargo 1.100.0 profile. Documentation commits
+leave that baseline unchanged. The package
+`My-Nature-Observations-0.4.0-fedora45-x86_64-internal-b9c1a85.rpm`
+is 7,892,785 bytes.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Internal Fedora x86_64 RPM | `9e51016b331e9379662e468d6233eed93738d4a578b92deecce56eea1aefdbd5` |
+| P1-offline | `2bd81eebef332923e4bf8aa759b53e7168d889de57503c34bb4bcc1ba0a27f88` |
+| P2-initial | `c497ab53645811b902a355eca11198647ba1db577ee5496e7a84b7c5cfcfb0e8` |
+| P2-offline, P4-offline and P4-i4 | `ac9ee0e3b75fb1c0e227fe42ad5381590ab5a2c7835bbc6824aa7613fa75ad67` |
+| Populated Backup | `e8b1954b903339a82362e85f65eeb30b1e6d176bc2b3e73b5035f2bf653db4cc` |
+| Populated Open Export | `3886ad5ca5a0e79a306ceb1857fdc52cce0253597ea333e7b98796347c7d3527` |
+
+**Build and installation.** Earlier attempts encountered sandbox subprocess
+restrictions and an interrupted build. The first RPM inherited umask 0077
+and was rejected. After correcting the cached executable mode and resetting
+bundle staging, the locked build ran with umask 022. All 17 payload file
+digests and packaged notices matched. The executable and directory were
+0755 and the other 16 files were 0644. Host verification passed for header
+and payload digests. The installed `my-nature-observations-0.4.0-1.x86_64`
+header matched the candidate and host `rpm -V` exited cleanly. Sandbox UID
+mapping explained the earlier ownership warnings.
+
+**Owner-observed A–J.** The owner passed installation and startup, separate
+default-off preferences, both languages and preference persistence, manual
+lookup, paste, editing and deletion, photo selection and cancellation,
+preview retention after removing the working copy, manual and fetched
+weather including cancellation, and journal linking, unlinking and
+relinking. The owner also passed CSV picker and review cancellation,
+confirmed import, read-only source checks, linking, identical and changed
+reimport, restart, disabling and reactivating both modules, and populated
+Backup and Open Export creation.
+
+**Independent checks.** All five schema 13 copies passed integrity and
+foreign-key checks. P1 retained one manual list, three rows, two completed
+creation receipts, one place and one linked journal entry. Manual list,
+row and journal IDs, text, link, both non-stale weather records, photo
+path and exact 90,192-byte 768 × 512 JPEG preview persisted throughout.
+The fetch concerned a past visit. Provider metadata recorded
+`forecast-daily` and data kind `forecast`. Historical archive data was
+not specifically verified.
+
+P2-initial and P2-offline retained the same two visit and three source
+row IDs without duplication. S990207001 retained its journal link. Great
+Tit changed from 6 to 9 with the CSV B comment, Blue Tit X became inactive
+and omitted S990207002 retained Magpie 2 unchanged. Both links and all
+manual data survived. P2-offline, P4-offline and P4-i4 were logically
+and physically identical across restart, module changes and archive creation.
+
+Both format 14 archives passed member, manifest, size and digest checks
+against P4-i4. The Backup database was logically equivalent with different
+physical bytes. Open Export row counts, authoritative records and reading
+view matched. It contained no SQLite database. Both preserved the inactive
+row, links, preview and original path without external originals. All six
+kit payloads and their manifest matched the original v1 ZIP recorded in
+Step 207A, including both CSVs with UTF-8 BOM and CRLF and the original JPEG.
+
+**Review history and accepted deviation.** All executed technical checks
+passed, but Step 207B-J3B recorded **BLOCKED** pending owner review of the manual
+fixture difference. Direct comparison with the test account also remained
+outstanding. On 12 December 2026 the owner accepted the following variant
+as functionally equivalent for C and E. This decision applies to Fedora
+only. The original common kit and acceptance criteria remain unchanged.
+
+| Field | Original common fixture | Actual Fedora acceptance |
+| --- | --- | --- |
+| Place | Syntetiska Ängssjön | Testplats |
+| Coordinates | 59.33, 18.07 | 60.8034, 16.38786 |
+| Visit date | 2026-11-12 | 2026-12-10 |
+| Great Tit after editing | 4 | 5 |
+| Eurasian Blue Tit | 1 | 2 |
+| Third species | Eurasian Magpie 3 | Common Blackbird 1 |
+
+**Step 207B-J3C — PASS.** The owner used privileged read-only access to
+compare all 40 original offline files with the transfer.
+
+**Step 207B-J3D — COMPLETE / PASS.** The supplementary review matched the
+two inventories, all 40 transferred files and both J3B inventories. It
+verified all 30 J3B report entries and resolved both findings without
+changing the original BLOCKED report.
+
+**Limits.** Stable offline filesystem copies were non-atomic. P2-offline
+also served as the P3 post-exit reference. No independent pre-exit copy
+or checkpoint between identical and changed reimport exists. Process
+and XDG records were incomplete. Local eBird additions have automated
+coverage only. The unresolved Ubuntu I1 failure did not recur on Fedora.
+Restore, MNO Open Import and full production content-proof validation
+were outside this practical acceptance.
+
+**Step 207B-F — COMPLETE / PASS.** Closure preparation preserved the
+evidence and prepared the Windows handoff. The private local collection at
+`~/Projects/MNO-acceptance/C11-Stage3E/` on Fedora includes the common
+materials, transfer ZIP, RPM, build logs, offline evidence and original
+J3B–J3D records. The root `SHA256SUMS.txt` covers all 109 other files,
+including the proposed Windows handoff. Independent checksum verification
+passed. This local copy provides no independent disaster recovery.
+
 #### Stage 3E — Remaining platform evidence
 
-The owner approved Fedora preparation as Step 207B. Fedora KDE,
-Windows 11 x64 and macOS Apple Silicon still require installed-package
-acceptance. Retain the full common checklist and use the original kit
-with these evidence checkpoints.
+Windows 11 x64 (proposed Step 207C) and macOS Apple Silicon still require
+installed-package acceptance. Await owner approval before starting Windows.
+Retain the full common checklist and original fixture values with these
+evidence checkpoints.
 
 - **P1** — Reopen and verify the saved manual list, photo, both weather
   records, journal entry and manual link. Capture the admitted state.
