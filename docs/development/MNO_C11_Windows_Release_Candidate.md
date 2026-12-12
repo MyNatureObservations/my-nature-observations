@@ -1527,6 +1527,91 @@ amd64. Apply the following common checklist.
 Retain the completed Stage 2E migration and publication acceptance.
 Full Linux Restore UI and MNO Open Import remain assigned to Stage 4.
 
+#### Step 207A — Ubuntu Stage 3E practical acceptance, 12 December 2026 — PASS
+
+The owner accepted Step 207A-J3 and formally closed Ubuntu practical
+acceptance as COMPLETE / PASS on 12 December 2026. The installed internal
+MNO 0.4.0 DEB was built for Ubuntu 26.04.1 LTS amd64 from integrated PR #44
+at `b9c1a85b751e63b9812931e0815e959a2f3a42c5`. This remains the fixed
+package-building revision for every Stage 3E target. Acceptance documentation
+after that revision records results without advancing the build baseline.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Internal Ubuntu amd64 DEB | `7c583d4af858b2c56caf11afb7cd948f7154a4bce11e862fcf6fa7732d28e84a` |
+| Shared Stage 3E acceptance kit v1 | `26273ecd750e756f4b242ac68bb836b978ec3912c36156f7bb5fe39de55d7664` |
+| Preserved original incident database | `8537ee571bf1ebed038a12203f8fc0535145975c17ddabf0a9139053e2059d85` |
+| Controlled database at R6-changed through R8 and at R8-i4 | `c13dc6eb35fcc870df2ba4f03a9d1863dfb26288ba328d87067d45f690771373` |
+| Populated Backup | `8480dda2b89d27f43e156af4e93f858e05bdfb4467a58499a8a07bc62eb10d5e` |
+| Populated Open Export | `b6f12264e6177ea186c2e0af64bfdb2fb6bb5da1cd83a4f2a226497b2069a4d1` |
+
+The accepted owner-observed Groups A–H covered installation and fresh
+startup, preferences and both locales, manual Birds, native photograph
+selection and previews, manual and fetched weather, journal links, and
+eBird selection, review, import and reimport. The original I1 restart
+result remains **FAIL** in the historical record.
+
+Investigation D1–D6 found that the preserved incident database contained
+the edited manual list and fetched weather. It lacked the bird photo,
+manual weather, journal entry and links, and imported visits and rows.
+SQLite integrity and foreign-key checks passed. The causal sequence and
+root cause remain unresolved. The separate installed R0–R8 retest in a
+fresh disposable account was **COMPLETE / PASS — ISSUE NOT REPRODUCED**.
+Independent checks confirmed the saved transitions and byte-identical
+database state through normal exit and restart. No corrective source
+changes were made. The evidence leaves an intermittent failure possible.
+Further speculative investigation was considered disproportionate. On
+recurrence, stop at the first mismatch and capture process identity,
+admitted database identity and persisted state around the operation.
+
+The owner then passed I2–I4 and created populated Backup and Open Export
+through the installed UI. Independent J3 verification confirmed that
+R8-i4 matched R8 byte for byte and that both format 14 archives preserved
+the expected schema 13 journal content within their contracts. This
+included stable IDs, both links, inactive source rows, both weather
+records and exact stored preview bytes and path metadata. The Backup
+snapshot was logically equivalent to the reference, with a different
+physical SQLite representation. The Open Export payload checksums and
+portable records matched. The canonical kit files were byte-identical
+to the original kit.
+
+Private evidence is retained outside the repository in the D4 incident,
+D6 reproduction, and J3 module and archive collections, alongside the
+Step 207A package and kit evidence. Database captures were stable
+filesystem copies rather than atomic SQLite snapshots. Preference
+interactions were owner-observed. Practical local eBird additions were
+conditional and were not exercised. Existing automated coverage remains
+applicable. J3 independently inspected the archives offline without
+executing the full application content-proof validator. Installed Restore
+and MNO Open Import were outside this acceptance. Full Linux Restore and
+MNO Open Import remain Stage 4 work. These limitations did not block
+Ubuntu closure.
+
+#### Stage 3E — Remaining platform evidence
+
+The owner approved Fedora preparation as Step 207B. Fedora KDE,
+Windows 11 x64 and macOS Apple Silicon still require installed-package
+acceptance. Retain the full common checklist and use the original kit
+with these evidence checkpoints.
+
+- **P1** — Reopen and verify the saved manual list, photo, both weather
+  records, journal entry and manual link. Capture the admitted state.
+- **P2** — Verify confirmed import and both reimports, stable identities,
+  inactive rows, omitted-checklist preservation, both links and unrelated
+  manual data. Capture the admitted state.
+- **P3** — Establish the populated reference before normal exit. Confirm
+  the intended instance exited and compare a safe offline capture.
+- **P4** — Relaunch the installed app with the same isolated profile,
+  confirm process and admitted journal identity, and compare the
+  populated state. Continue with I2–I4 and populated archive creation.
+
+Keep platform launch, isolation and capture procedures separate from
+shared offline comparison. On Windows, preserve the established
+selected-generation verification, including inactive database and
+selection metadata where applicable. Use the final admitted state for
+Backup logical comparison and Open Export payload verification. Recheck
+the original fixtures. C11 Stage 3E and C11 Stage 3 remain open.
+
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
 The original handoff identified the Linux desktop feasibility and packaging
