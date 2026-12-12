@@ -1694,12 +1694,129 @@ J3B–J3D records. The root `SHA256SUMS.txt` covers all 109 other files,
 including the proposed Windows handoff. Independent checksum verification
 passed. This local copy provides no independent disaster recovery.
 
+#### Step 207C — Windows Stage 3E practical acceptance, 12 December 2026 — COMPLETE / PASS
+
+The owner reviewed the full J3 report and formally closed Windows acceptance
+on 12 December. The integrated revision was
+`b9c1a85b751e63b9812931e0815e959a2f3a42c5`. The internal unsigned
+MNO 0.4.0 x64 NSIS currentUser installer
+`My-Nature-Observations-0.4.0-windows-x64-internal-b9c1a85-setup.exe`
+was 6,561,781 bytes, SHA-256
+`29d1f2371291f6af763bf071b9ad3fbad727df3dc70cc5932cc31b885952f635`.
+
+**Preparation.** Windows 11 Home x64 build 26300, WebView2 158.0.4370.61,
+Rust and Cargo 1.100.0 on `x86_64-pc-windows-msvc`, native MSVC
+14.43.34808, SDK 10.0.26100.0, Node 26.12.1, npm 11.20.0 and Tauri CLI
+2.12.2. The locked build initially stopped on cargo-about 0.9.3
+PowerShell ancestor detection. Approved native process launch succeeded.
+The wrapper left no numeric exit result. Tauri completion and independent
+package validation established the outcome. The first helper rejected a
+legitimate fresh managed-generation layout before A0. Synthetic validation
+of corrected v2 preceded capture after an extra normal close and restart.
+Both helpers and the original staging manifest survive unchanged.
+
+**Owner UI evidence — A–J PASS.** In a fresh standard account the owner
+confirmed installation, normal startup, independent default-off modules,
+language switching and preference persistence. Manual lookup, paste, edit
+and deletion of a second list succeeded. The owner cancelled the picker,
+attached a Desktop working copy in place of the prepared copy and saw the
+preview after removing that external copy. Manual weather, cancelled and
+confirmed fetch, reopening, journal linking, unlinking and relinking passed.
+The owner confirmed eBird picker and review cancellation, import, read-only
+source fields, linking, identical and changed reimport, restart, module
+deactivation and reactivation and populated Backup and Open Export creation.
+The Work forms remained blank templates. UI findings come from the owner,
+including preference behaviour, which database equality cannot establish.
+
+**Independent J3 and subsequent disposition.** The original J3 **FAIL**
+correctly identified manual `Syntetiska Ängsjön` instead of the required
+`Syntetiska Ängssjön`. The owner subsequently approved J3 as **COMPLETE /
+PASS with an accepted fixture deviation**. The one-character difference is
+functionally equivalent for this scenario. Coordinates (59.33, 18.07),
+2026-11-12, 08:15–08:35, observations and associations match. The actual
+name persists across populated checkpoints, both weather records and both
+archives. Imported eBird source retains the fixture spelling. Cause unknown.
+No product defect established, database correction or rerun. The original
+FAIL report and fixture remain unchanged.
+
+All seven transferred offline databases passed schema 13 integrity and
+foreign-key checks. Source-before, source-after and destination hashes
+matched. The helper checked identities, exit, exclusive access and absence
+of sidecars. These stable offline copies provide no atomic live snapshot.
+
+| Checkpoint | Database SHA-256 |
+| --- | --- |
+| A0 | `321b6bfb1d6716fac5489355c145094d4d19495823599a5ff4800a7b814ee26e` |
+| B03 | `321b6bfb1d6716fac5489355c145094d4d19495823599a5ff4800a7b814ee26e` |
+| P1 | `f9248da92c39ad61421d88e5d1d5f5c25bed2045083385e669df97affb64a5f0` |
+| P2-initial | `685451fa94a02a20d4c15153a792a0b27eac6388579916d4b777a4b8be984135` |
+| P2 | `1f54f3b2675750e6dbd139bff7970c86cc48e7d5c47b1813105dae3bcdbf240d` |
+| P4 | `1f54f3b2675750e6dbd139bff7970c86cc48e7d5c47b1813105dae3bcdbf240d` |
+| P4-i4 | `1f54f3b2675750e6dbd139bff7970c86cc48e7d5c47b1813105dae3bcdbf240d` |
+
+A0 and B03 were empty. P1 retained one list (Great Tit 4, Eurasian Blue
+Tit 1, Eurasian Magpie 3), two durable creation receipts, manual and fetched
+weather and the manual journal link. The Great Tit JPEG decoded at 768 × 512,
+90,192 bytes, SHA-256
+`db4be886e662e4539f705b9fae0c10d046e5c5672163a285a58f63c89cc1ace1`.
+The entry “Fågelobservationer – acceptanstest 3E” retained “Test av
+kopplingen mellan journalen och fågelmodulen.” Weather association and
+persistence were verified without evaluating meteorological accuracy.
+
+P2-initial added only two visits, three active rows and the S990207001
+journal link. P2 preserved all manual identities and content, both links,
+both visit IDs and all three imported row IDs. Only the expected rows
+changed. Great Tit 6 became 9 with fixture B's comment, Blue Tit X stayed
+stored inactive and omitted S990207002 retained active Magpie 2. Two active,
+one inactive, no duplicates or local additions. Local additions were not
+exercised. No capture separates identical and changed reimports. P2 also
+served as post-exit P3 with only UI evidence immediately before exit.
+P2, P4 and P4-i4 matched physically and logically. Windows did not reproduce
+the historically unresolved Ubuntu I-01 failure.
+
+**W-01 and W-02 PASS.** Manual and imported changes correlated with
+managed-admitted generation `7bf64aa1-bfa6-45f4-a5ad-df83181b8d8b`,
+file ID `C60E92BD:001800000002463C`, across fresh processes. Checkpoint
+metadata showed unchanged selection and initialization records, inactive
+57,344-byte root database including identity and digest, and upgrade
+operation `cbc79802-4d2e-4c19-be7d-1f77066332cd`. No fallback, publication
+or recovery observed. Protected digests came from helper records. Migration
+backup checks covered structure only.
+
+**W-03 NOT RUN — accepted conditional omission.** No safe disposable
+stale-operation setup was agreed as required by the original checklist.
+The owner approved closure without that practical test. Step 204B2B passed
+`schema13_manual_birds_use_windows_selected_generation` and
+`ebird_import_uses_windows_selected_generation`. Automated stale-operation
+rejection coverage is separate from practical UI verification.
+
+**Archives PASS.** Scoped shared verification against P4-i4 passed member,
+manifest, size, checksum and logical record checks for format 14, schema 13.
+Backup SHA-256
+`773a60a289bd50d5efa348e254f492e8ec4fd3bc1544ee1d659e9ac8c8abd764`
+contained a logically equivalent, physically different SQLite database.
+Open Export SHA-256
+`f366745db6430d0cf21fa9493dbb4f95b45918426f9f086baa0a48c34b848b1d`
+preserved portable records including inactive data, links, weather and
+preview, with the expected reading view and no SQLite or external original.
+The kit, BOM/CRLF CSVs and JPEG matched their checksums. No full production
+content proof, Restore or Open Import was performed.
+
+**Step 207C-F — COMPLETE / PASS.** The private Windows collection at
+`~/MNO-acceptance/C11-Stage3E/` preserves the installer, common materials,
+transfer, preparation and validation evidence, original J3 records,
+separate owner disposition and macOS handoff. The synthetic junction is
+recorded as metadata only. Independent verification passed for all 462 files
+listed in root `SHA256SUMS.txt`, manifest SHA-256
+`eb0cccd9f92131fb8ac76885b9845b7cdabcd0dea83af4c613a9ef02e43a577d`.
+This local copy provides no independent disaster recovery.
+
 #### Stage 3E — Remaining platform evidence
 
-Windows 11 x64 (proposed Step 207C) and macOS Apple Silicon still require
-installed-package acceptance. Await owner approval before starting Windows.
-Retain the full common checklist and original fixture values with these
-evidence checkpoints.
+Only macOS Apple Silicon (Step 207D) still requires installed-package
+acceptance. Await owner approval. Build the internal DMG from the fixed
+implementation above with the accepted Rust 1.100.0 profile. Retain the
+full common checklist and original fixture values with these checkpoints.
 
 - **P1** — Reopen and verify the saved manual list, photo, both weather
   records, journal entry and manual link. Capture the admitted state.
@@ -1713,9 +1830,7 @@ evidence checkpoints.
   populated state. Continue with I2–I4 and populated archive creation.
 
 Keep platform launch, isolation and capture procedures separate from
-shared offline comparison. On Windows, preserve the established
-selected-generation verification, including inactive database and
-selection metadata where applicable. Use the final admitted state for
+shared offline comparison. Use the final admitted state for
 Backup logical comparison and Open Export payload verification. Recheck
 the original fixtures. C11 Stage 3E and C11 Stage 3 remain open.
 
