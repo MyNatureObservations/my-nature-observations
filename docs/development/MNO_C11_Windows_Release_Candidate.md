@@ -1931,8 +1931,8 @@ finalized collection is independently verified against its root
 The Ubuntu, Fedora, Windows and macOS platform-specific acceptances
 (Steps 207A–D) are formally complete. The accepted builds used ordinary
 package modes in private staging and verified packaging inputs before
-bundling. Step 207E consolidates these results below. Step 208 formal
-Stage 3 closure remains open.
+bundling. Step 207E consolidates these results below, and Step 208 records
+formal Stage 3 closure.
 
 #### Step 207E — Consolidated Stage 3E assessment and decisions — COMPLETE / PASS
 
@@ -2071,9 +2071,56 @@ continuing the affected work. Avoid destructive or speculative corrections.
    version in this acceptance is 27.2.1. Keep data migration, upgrade and
    archive commitments distinct from operating-system support.
 
-**Readiness.** The consolidated results and agreed decisions are ready for
-owner review and formal Stage 3 closure in Step 208. Step 208, Stage 4,
-formal C11 closure and public release remain open.
+**Readiness.** The owner accepted the consolidated results and decisions
+without amendment and authorized formal Stage 3 closure in Step 208.
+
+#### Step 208 — Formal C11 Stage 3 closure, 13 December 2026 — COMPLETE / PASS
+
+The owner formally closed C11 Stage 3 on 13 December 2026, following
+acceptance of Step 207E and confirmation of green GitHub CI for
+`22288428926e3bea193febfeff8d70ccd513975e`. The accepted integrated
+implementation is `b9c1a85b751e63b9812931e0815e959a2f3a42c5`, internal
+MNO 0.4.0. Shared Birds and eBird implementation and the agreed automated
+and practical cross-platform verification are complete. No Stage 3 blockers
+remain within the accepted scope.
+
+The automated acceptance record, Steps 207A (Ubuntu), 207B (Fedora),
+207C (Windows), 207D (macOS), and the Step 207E consolidated assessment
+above retain the evidence, accepted deviations and limitations. The original
+Ubuntu I1 incident remains unresolved with its accepted disposition. Windows
+W03 remains NOT RUN. Practical Stage 3E did not exercise local eBird
+additions. Archive equivalence does not establish full Restore or Open Import
+behavior. Official support remains limited to current, actually verified
+environments under the agreed support policy.
+
+#### Transition after Stage 3
+
+1. **Step 208 — Formal Stage 3 closure.** COMPLETE / PASS.
+2. **Step 209A — Cleanup inventory and proposal.** Identify temporary Mac
+   Stage 3 worktrees, build and transfer directories, duplicate reports,
+   temporary scripts, installation packages and other working material.
+   Compare with the durable acceptance collection and propose what to retain
+   and what can safely be removed. Submit the proposal for owner review.
+   Step 209A authorizes inventory only.
+3. **Step 209B — Owner-approved cleanup.** Remove only what the owner
+   explicitly approves after Step 209A. Preserve durable acceptance evidence,
+   reusable fixtures and verification tools, the ordinary development
+   environment, repository integrity and all ordinary MNO user data.
+   Verify retained material and repository state afterward. Consider the
+   temporary macOS acceptance account for Stage 4 reuse. Its deletion or
+   modification is outside this authorization. Separate work orders will
+   define the cleanup boundaries.
+4. **Stage 4 — Restore and Open Import.** Assess existing behavior and
+   implement the concrete remaining gaps within the previously agreed scope.
+5. **Formal C11 closure.**
+6. **Feature freeze and public-release preparation.**
+7. **Next public MNO release.** Include completed C11 functionality through
+   Stage 4. The public version, release date and final supported-environment
+   matrix remain undecided.
+8. **Resume ordinary product development.**
+
+Step 208 closes Stage 3 only. C11 closure and public-release authorization
+remain separate. Step 209A, Step 209B and Stage 4 await separate work orders.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
