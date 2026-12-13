@@ -2130,10 +2130,15 @@ The original 141-file evidence manifest and the supplemental twelve-log
 manifest passed. The ordinary checkout, both earlier C11 worktrees and the
 isolated acceptance account were retained.
 
-Step 209C prepares [lightweight documentation-only CI](testing.md#documentation-only-ci)
-for review while retaining full application verification for all other
-changes. Hosted full and controlled documentation-only verification are
-required before formal Step 209C closure. Stage 4 remains separate.
+Step 209C introduced [lightweight documentation-only CI](testing.md#documentation-only-ci)
+while retaining full application verification for all other changes. The
+owner confirmed green full hosted CI for implementation
+`29f21738e6d360b66ed038d17cc5ce8a3246656f`. PR #45 integrated it into
+`main` in merge commit `1b7d4097e0a573aca0b22db0d9ff20f10bb056a2`.
+
+This Step 209C-1 documentation-only update is the controlled verification
+of the lightweight hosted path. Formal Step 209C closure remains pending
+until the owner confirms the hosted result. Stage 4 remains separate.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
