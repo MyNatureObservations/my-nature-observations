@@ -1929,11 +1929,151 @@ finalized collection is independently verified against its root
 #### Stage 3E — Platform acceptances complete
 
 The Ubuntu, Fedora, Windows and macOS platform-specific acceptances
-(Steps 207A–D) are formally complete. Step 207E consolidated review and
-Step 208 formal Stage 3 closure remain open. Carry the shared Fedora/macOS
-lesson about restrictive umasks and inherited cache or staging modes into
-Step 207E. The accepted builds used ordinary package modes in private
-staging and verified packaging inputs before bundling.
+(Steps 207A–D) are formally complete. The accepted builds used ordinary
+package modes in private staging and verified packaging inputs before
+bundling. Step 207E consolidates these results below. Step 208 formal
+Stage 3 closure remains open.
+
+#### Step 207E — Consolidated Stage 3E assessment and decisions — COMPLETE / PASS
+
+The owner accepted all four platform closures and confirmed green GitHub CI
+for the macOS closure commit `fe0c5a3207e7de216c41118ed49b2b507fd228db`.
+All installed-package acceptances used integrated implementation
+`b9c1a85b751e63b9812931e0815e959a2f3a42c5` and internal MNO 0.4.0.
+The platform sections retain the detailed evidence, exceptions and provenance.
+
+| Step | Verified reference environment | Accepted internal package | Closure |
+| --- | --- | --- | --- |
+| 207A | Ubuntu 26.04.1 LTS amd64 | DEB, SHA-256 `7c583d4af858b2c56caf11afb7cd948f7154a4bce11e862fcf6fa7732d28e84a` | COMPLETE / PASS after controlled retest, 12 December 2026 |
+| 207B | Fedora 45 KDE x86-64 | `My-Nature-Observations-0.4.0-fedora45-x86_64-internal-b9c1a85.rpm`, 7,892,785 bytes, SHA-256 `9e51016b331e9379662e468d6233eed93738d4a578b92deecce56eea1aefdbd5` | COMPLETE / PASS, 12 December 2026 |
+| 207C | Windows 11 26H2 x64, accepted build 26300 | `My-Nature-Observations-0.4.0-windows-x64-internal-b9c1a85-setup.exe`, 6,561,781 bytes, SHA-256 `29d1f2371291f6af763bf071b9ad3fbad727df3dc70cc5932cc31b885952f635` | COMPLETE / PASS, 12 December 2026 |
+| 207D | macOS 27.2.1 (26B131), Apple Silicon arm64 | `My-Nature-Observations-0.4.0-macos-arm64-internal-b9c1a85.dmg`, 11,684,532 bytes, SHA-256 `8d95036f7e5267aa8742ed6923a3e458dc9d645274abe31b57c1ec0d0da76bd0` | COMPLETE / PASS, 13 December 2026 |
+
+Fedora used the accepted native RPM Rust and Cargo 1.100.0 profile. Windows
+used Rust and Cargo 1.100.0, native MSVC 14.43.34808, SDK 10.0.26100.0,
+WebView2 158.0.4370.61, Node 26.12.1, npm 11.20.0 and Tauri CLI 2.12.2.
+macOS used official Rustup Rust and Cargo 1.100.0, macOS SDK 27.2, Node 26.15.0,
+npm 11.21.3 and Tauri CLI 2.12.2. The macOS app was ad hoc signed and the
+internal DMG was unsigned and non-notarized. The accessible Ubuntu Stage 3E
+record identifies the installed DEB by target, revision and digest. Its
+exact filename, byte count and full build log were unavailable for this
+consolidation. Stage 2E package metadata refers to a different revision.
+
+**Automated verification.** The accepted Steps 201–204 and 204C records
+cover shared photo path handling, Birds, eBird, species registry and database
+state regressions across the four targets. They also cover the
+platform-specific Windows managed-generation safeguards, including
+selected-generation creation and import and automated stale-operation
+rejection. The accepted test counts and evidence boundaries remain in the
+automated acceptance section. Step 207E reviewed the records.
+
+**Owner practical acceptance.** Accepted A–J outcomes cover shared manual
+Birds and species lookup/paste, saved places, manual and fetched visit
+weather, native photo attachment and stored preview after removal of the
+working original, and journal relationships. They also cover shared eBird
+review, import and reimport, restart persistence, separate default-off
+preferences and module disable/re-enable, and populated Backup and Open
+Export. Preference behavior and UI actions are owner observations. Windows
+W01/W02 established admission and publication into the selected generation
+and preservation of inactive database and selection metadata. W03 remains
+**NOT RUN** under the agreed conditional procedure. The Step 204B2B
+selected-generation regressions and automated stale-operation coverage
+remain distinct from practical W03.
+
+**Independent technical evidence.** The accepted platform records establish
+portable external-original path metadata and retained previews without
+embedding the originals, preservation of manual data and both links,
+stable imported visit and row identities, Great Tit 6 to 9, stored inactive
+Blue Tit and unchanged omitted Magpie checklist. Populated restart
+checkpoints and the format-14 Backup and Open Export results support
+schema-13 persistence and archive equivalence within each contract.
+Platform-specific publication participates in the same data-safety and
+user-facing contract. This consolidation used the accepted Ubuntu, Fedora
+and Windows closure records, and available local macOS reports. It did not
+reverify raw evidence on the other machines.
+
+**Accepted fixture differences and limits.** The owner-accepted Ubuntu
+manual fixture differences remain specific to that acceptance. The exact
+substituted values are unavailable in the accessible closure record and
+are not reconstructed here. Fedora used Testplats (60.8034, 16.38786),
+2026-12-10, Great Tit 5, Eurasian Blue Tit 2 and Common Blackbird 1. Windows
+used `Syntetiska Ängsjön` for the manual saved place. Its original independent
+FAIL and subsequent approved deviation remain in Step 207C. The common
+fixture remains authoritative for future use. Existing checkpoint and
+transcript gaps remain as recorded. Offline copies are non-atomic, local
+eBird additions were not exercised practically, and archive equivalence
+does not establish Restore or Open Import behavior. Full Linux Restore
+acceptance and Open Import remain Stage 4 work. Older operating systems,
+other Linux distributions and Windows ARM were outside practical acceptance.
+
+**Unresolved Ubuntu I1.** The original restart showed missing previously
+reported saved content. The original database was investigated and no
+cause was established. The controlled retest passed without corrective
+source changes, followed by successful Fedora, Windows and macOS results.
+The original failure remains unresolved and does not block the agreed
+work. Reopen the investigation only with new relevant evidence. On
+recurrence, stop at the first discrepancy, preserve the available evidence
+and process and admitted database identity, and investigate before
+continuing the affected work. Avoid destructive or speculative corrections.
+
+#### Step 207E — Owner-approved development and release decisions
+
+1. **One shared application.** Use the platform-independent default,
+   equivalent user-facing behavior and safeguards across targets, and
+   proportionality. Keep these principles in the existing
+   [development and production guide](MNO_Development_Production_Environments.md#cross-platform-development-principle).
+2. **Build and packaging.** Use the guide's locked, native and verified build
+   process. Review actual LF/CRLF bytes and checkout consistency on Windows,
+   cargo-about's Windows execution context, Linux sandbox child-process
+   restrictions, recorded tool versions and reproducible dependency
+   installation. Fedora and macOS demonstrated that private staging can
+   coexist with standard payload modes, including when cache permissions
+   propagate into build inputs. These are build or environment lessons.
+   The owner authorized no separate build-infrastructure work or speculative
+   permission framework.
+3. **Risk-based verification.** Use the guide's three levels for routine,
+   milestone and high-risk work, with the established collaborative workflow,
+   proportionate documentation, and owner-monitored CI. Reuse shared
+   verification where useful. The C11 exercise creates no standing
+   requirement for a permanent acceptance framework.
+4. **Risks and public-release review.** Preserve Ubuntu I1 and the accepted
+   limitations above. Treat permissions and line endings as build lessons
+   and sandbox restrictions as environment observations. Assess npm advisory
+   impact and remediate as warranted no later than public release preparation.
+   Review debug information and embedded build paths, signing and
+   notarization for distribution. Vite bundle-size warnings are non-blocking
+   absent a demonstrated performance problem. No separate stabilization or
+   risk-remediation work package was authorized. User-data safety remains
+   fundamental.
+5. **Complete C11 within scope.** Complete 207E, formally close Stage 3 in
+   Step 208, assess and complete Stage 4 Restore and Open Import, formally
+   close C11, then prepare the public release. Review existing functionality
+   and concrete remaining gaps before implementation. Preserve working
+   functionality and apply shared code, data safety and risk-based verification
+   from the outset.
+6. **Next public release and feature freeze.** Base the release on completed
+   C11 including Stage 4. After C11 closure, freeze features and allow only
+   necessary corrections, security work and release preparation. Defer
+   additional species groups, Birds, journal and photo features, new themes
+   or unrelated visuals, additional package formats such as Flatpak and
+   extensive unneeded build automation. Preserve the existing roadmap for
+   review after release. These examples assign no new work or priority.
+   Release preparation covers security, packaging and distribution, signing
+   and notarization, install and upgrade checks, supported environments,
+   licenses and notices, user documentation and release notes, and
+   proportionate final acceptance. The public version and date are open.
+   Version 0.4.0 identifies the internal packages.
+7. **Official operating-system support.** Follow the guide's limited,
+   release-verified support policy. The four reference environments above
+   describe Stage 3E coverage, and the final public support matrix will come
+   from the public release verification. The current DMG’s technical
+   deployment minimum is macOS 13.0; its only practically verified macOS
+   version in this acceptance is 27.2.1. Keep data migration, upgrade and
+   archive commitments distinct from operating-system support.
+
+**Readiness.** The consolidated results and agreed decisions are ready for
+owner review and formal Stage 3 closure in Step 208. Step 208, Stage 4,
+formal C11 closure and public release remain open.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 

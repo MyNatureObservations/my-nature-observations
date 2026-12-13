@@ -7,17 +7,84 @@
 
 ## Cross-platform development principle
 
-MNO is a cross-platform application. Use a shared implementation for macOS,
-Windows and Linux by default. Keep database schemas, migrations, data formats
-and application functionality common across all three platforms. Use
-platform-specific code only when a concrete technical requirement justifies
-it, and keep that code scoped to the requirement.
+MNO is one shared application across macOS, Windows and Linux. Use portable
+application code wherever reasonably possible, with shared data models,
+schemas, migrations, document formats and portable archives. Platform-specific
+code requires a concrete technical need and a narrow scope. Native
+infrastructure may differ while user-facing functionality and data-safety
+guarantees remain equivalent.
 
-Consider all three platforms during planning, implementation, code review
-and testing. Preserve existing macOS functionality and data protection when
-extending Windows and Linux support, and include macOS in relevant regression
-tests. Reuse working code where practical and keep changes proportionate to
-the problem. Avoid abstractions and rewrites without a demonstrated need.
+Consider all three platforms from feature design onward, including
+implementation, review and verification. Windows and Linux are equal targets.
+macOS may remain the primary day-to-day development environment. Consolidate
+practical cross-platform verification at suitable milestones. Apply the
+proportionality principle (*rimlighetsprincipen*) by reusing working code and
+avoiding abstractions and compatibility layers without a demonstrated need.
+Preserve existing platform functionality and user-data protection.
+
+### Build and packaging
+
+1. Verify the source revision, clean working tree and relevant build environment.
+2. Install locked dependencies from the committed lockfiles.
+3. Run the relevant shared checks.
+4. Build using the accepted native platform toolchain.
+5. Produce the appropriate platform package.
+6. Verify package identity, contents, permissions, architecture and checksums.
+
+Record tool versions and checkout line endings when they affect reproducibility.
+Distinguish build-environment restrictions from application defects. Keep Unix
+staging private while producing ordinary distributable payload permissions.
+Check the modes of inputs and packaged files, including inherited cache modes.
+
+Prefer existing Tauri capabilities and established commands. Consider small
+reusable scripts when a concrete recurring need justifies them. Keep internal
+development packages distinct from public release artifacts. Public release
+preparation includes security assessment, package validation and explicit
+signing and distribution decisions.
+
+### Risk-based verification
+
+Choose checks and documentation in proportion to the change and its risk.
+User-data safeguards remain required at every level.
+
+| Level | Guidance |
+| --- | --- |
+| 1 — Routine development | Relevant automated tests, type checks, review and focused practical testing in the primary development environment. |
+| 2 — Development milestone | Consolidate automated and practical verification on relevant targets when a coherent functional area is ready. |
+| 3 — High-risk change or release | Use deeper verification where database migrations, publication, recovery, upgrades, archive handling, installation packages or comparable risks justify it. |
+
+These levels guide judgment. Reuse existing synthetic fixtures, checklists,
+isolated profiles and shared technical verification where useful. One-time
+verification helpers need a recurring, demonstrated purpose before becoming
+permanent infrastructure. Document significant architectural and data-safety
+changes with sufficient technical evidence. Keep routine documentation brief.
+
+1. The owner and ChatGPT discuss requirements, design, scope and risks.
+2. Agree on decisions before implementation.
+3. Give Codex a bounded work order.
+4. Implement and verify within those boundaries.
+5. Review the results together.
+6. Perform relevant practical acceptance before closure.
+
+The owner monitors GitHub CI and reports its result. Codex reports a
+triggered run and leaves waiting and polling to the owner.
+
+### Operating-system support
+
+Official support is limited to current operating-system versions and
+architectures actually verified for the public release. Update the published
+support list with releases. Other versions, architectures and distributions
+may work outside the verified and supported set. MNO makes no dedicated
+commitment to older operating systems and adds no compatibility layers solely
+for them. Assess minor maintenance and security updates by risk. A complete
+acceptance cycle is warranted only when the change calls for it.
+
+Technical deployment minimums and official support describe different
+things. For example, an app can declare macOS 13 as its technical minimum
+while practical acceptance covers macOS 27.2.1. Avoid raising minimums or
+adding artificial installation restrictions solely to enforce the support
+policy. Operating-system support decisions preserve existing MNO data
+migration, upgrade, archive compatibility and user-data commitments.
 
 ## Start and build
 
