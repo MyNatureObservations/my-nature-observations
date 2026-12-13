@@ -2119,8 +2119,21 @@ environments under the agreed support policy.
    matrix remain undecided.
 8. **Resume ordinary product development.**
 
-Step 208 closes Stage 3 only. C11 closure and public-release authorization
-remain separate. Step 209A, Step 209B and Stage 4 await separate work orders.
+Step 208 closed Stage 3 only. C11 closure and public-release authorization
+remain separate.
+
+#### Step 209 — Cleanup and verification transition
+
+The owner accepted the Step 209A inventory and the completed Step 209B
+cleanup, including Step 209B-1. All ten approved temporary paths were removed.
+The original 141-file evidence manifest and the supplemental twelve-log
+manifest passed. The ordinary checkout, both earlier C11 worktrees and the
+isolated acceptance account were retained.
+
+Step 209C prepares [lightweight documentation-only CI](testing.md#documentation-only-ci)
+for review while retaining full application verification for all other
+changes. Hosted full and controlled documentation-only verification are
+required before formal Step 209C closure. Stage 4 remains separate.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 

@@ -11,6 +11,21 @@ Use `npm ci` and Cargo's `--locked` flag to retain the committed dependency lock
 Run the commands below from a Git checkout. Tests use synthetic fixtures and
 temporary databases; no running MNO app or personal journal is required.
 
+## Documentation-only CI
+
+Pushes and pull requests that change only the explicitly allowed C11
+development record, development/production guide or this testing guide
+receive lightweight Git whitespace and UTF-8 checks. Existing check names
+report the documentation result. All other changes retain full application
+verification. Missing or uncertain comparison history selects full CI.
+The classifier runs from the pre-change base, and changes to it or the workflow
+receive full verification.
+
+The default `workflow_dispatch` scope, `full`, runs full CI. Existing explicit
+diagnostic scopes remain available. Application test coverage is unchanged.
+Finer frontend or backend selection remains deferred until a concrete need
+arises.
+
 ## Frontend
 
 From the repository root:

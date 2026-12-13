@@ -33,22 +33,66 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  classify:
+    name: Classify CI changes
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.classification.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify paths and check documentation
+        id: classification
+        shell: bash
+        env:
+          CLASSIFIER_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Run the classifier from the pre-change base, not the proposed code.
+          if [[ "$CLASSIFIER_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             classifier="$(git show "$CLASSIFIER_SHA:.github/scripts/classify-ci.py" 2>/dev/null)"; then
+            mode="$(python3 - <<< "$classifier")"
+          else
+            echo "Base classifier unavailable; running full verification."
+            mode=full
+          fi
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+
   quality:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'full' }}
+    needs: classify
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full') }}
     name: Tests and checks (macOS)
-    runs-on: macos-15
+    runs-on: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
         working-directory: app
+    env:
+      DOCUMENTATION_ONLY: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'true' || 'false' }}
     steps:
+      - name: Report documentation verification
+        if: env.DOCUMENTATION_ONLY == 'true'
+        working-directory: .
+        env:
+          DOCUMENTATION_RESULT: ${{ needs.classify.outputs.mode }}
+        run: |
+          if [[ "$DOCUMENTATION_RESULT" != 'documentation-pass' ]]; then
+            echo "Documentation verification failed. See Classify CI changes for details."
+            exit 1
+          fi
+          echo "Documentation-only change verified. Application checks are not applicable."
+
       - name: Check out source
+        if: env.DOCUMENTATION_ONLY != 'true'
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Set up Node.js
+        if: env.DOCUMENTATION_ONLY != 'true'
         uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -56,6 +100,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
 
       - name: Set up Rust and rustfmt
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt
           rustup default "$RUST_VERSION"
@@ -65,6 +110,7 @@ jobs:
           cargo --version
 
       - name: Cache Rust dependencies and build artifacts
+        if: env.DOCUMENTATION_ONLY != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -74,25 +120,32 @@ jobs:
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_VERSION }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
 
       - name: Install frontend dependencies
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm ci
 
       - name: Compile translations
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm run i18n:compile
 
       - name: Check Svelte and TypeScript
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm run check
 
       - name: Run frontend tests
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm test
 
       - name: Build frontend
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm run build
 
       - name: Run Rust library tests
+        if: env.DOCUMENTATION_ONLY != 'true'
         working-directory: app/src-tauri
         run: cargo test --locked --lib
 
       - name: Run selected Rust integration tests
+        if: env.DOCUMENTATION_ONLY != 'true'
         working-directory: app/src-tauri
         # managed_target_probe is a retained, failing historical model; see testing.md.
         run: >-
@@ -104,10 +157,12 @@ jobs:
           --test generation_activation_prototype
 
       - name: Check Rust formatting
+        if: env.DOCUMENTATION_ONLY != 'true'
         working-directory: app/src-tauri
         run: cargo fmt --all -- --check
 
       - name: Check whitespace and unchanged tracked files
+        if: env.DOCUMENTATION_ONLY != 'true'
         working-directory: .
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -124,29 +179,47 @@ jobs:
           git diff --exit-code
 
   notices:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'full' }}
+    needs: classify
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full') }}
     name: Offline notices (macOS arm64 package)
-    runs-on: macos-15
+    runs-on: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 45
     env:
+      DOCUMENTATION_ONLY: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'true' || 'false' }}
       MACOS_TARGET: aarch64-apple-darwin
     defaults:
       run:
         shell: bash
         working-directory: app
     steps:
+      - name: Report documentation verification
+        if: env.DOCUMENTATION_ONLY == 'true'
+        working-directory: .
+        env:
+          DOCUMENTATION_RESULT: ${{ needs.classify.outputs.mode }}
+        run: |
+          if [[ "$DOCUMENTATION_RESULT" != 'documentation-pass' ]]; then
+            echo "Documentation verification failed. See Classify CI changes for details."
+            exit 1
+          fi
+          echo "Documentation-only change verified. Application checks are not applicable."
+
       - uses: actions/checkout@v6
+        if: env.DOCUMENTATION_ONLY != 'true'
       - uses: actions/setup-node@v6
+        if: env.DOCUMENTATION_ONLY != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: app/package-lock.json
       - name: Set up reviewed Rust toolchain
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
           test "$(uname -m)" = arm64
       - uses: actions/cache@v5
+        if: env.DOCUMENTATION_ONLY != 'true'
         with:
           path: |
             ~/.cargo/registry
@@ -155,22 +228,27 @@ jobs:
             app/src-tauri/target
           key: notices-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_VERSION }}-about-0.9.3-${{ hashFiles('app/src-tauri/Cargo.lock') }}
       - name: Install pinned notice generator
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           if ! cargo about --version 2>/dev/null | grep -qx 'cargo-about 0.9.3'; then
             cargo install cargo-about --version 0.9.3 --locked --features cli
           fi
           cargo about --version | grep -qx 'cargo-about 0.9.3'
       - name: Install locked frontend dependencies
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           npm ci
           npm run i18n:compile
       - name: Build application and offline notices
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           npm run tauri build -- --target "$MACOS_TARGET" --bundles app
           printf 'MACOS_APP_BUNDLE=src-tauri/target/%s/release/bundle/macos/My Nature Observations.app\n' "$MACOS_TARGET" >> "$GITHUB_ENV"
       - name: Validate packaged notice resources
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: npm run notices:validate -- "$MACOS_APP_BUNDLE"
       - name: Verify macOS minimum version and arm64 code
+        if: env.DOCUMENTATION_ONLY != 'true'
         run: |
           python3 - <<'PYTHON'
           import json, os, pathlib, plistlib, re, subprocess
@@ -197,9 +275,10 @@ jobs:
           PYTHON
 
   cross-platform:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'full' }}
+    needs: classify
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full') }}
     name: Rust visibility (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -209,13 +288,28 @@ jobs:
       run:
         shell: bash
         working-directory: app/src-tauri
+    env:
+      DOCUMENTATION_ONLY: ${{ needs.classify.result == 'success' && startsWith(needs.classify.outputs.mode, 'documentation-') && 'true' || 'false' }}
     steps:
+      - name: Report documentation verification
+        if: env.DOCUMENTATION_ONLY == 'true'
+        working-directory: .
+        env:
+          DOCUMENTATION_RESULT: ${{ needs.classify.outputs.mode }}
+        run: |
+          if [[ "$DOCUMENTATION_RESULT" != 'documentation-pass' ]]; then
+            echo "Documentation verification failed. See Classify CI changes for details."
+            exit 1
+          fi
+          echo "Documentation-only change verified. Application checks are not applicable."
+
       - name: Check out source
+        if: env.DOCUMENTATION_ONLY != 'true'
         uses: actions/checkout@v6
 
       - name: Install Linux build dependencies
         id: dependencies
-        if: runner.os == 'Linux'
+        if: ${{ env.DOCUMENTATION_ONLY != 'true' && runner.os == 'Linux' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -225,6 +319,7 @@ jobs:
           pkg-config --modversion webkit2gtk-4.1
 
       - name: Set up reviewed Rust toolchain
+        if: env.DOCUMENTATION_ONLY != 'true'
         id: toolchain
         # windows-2022 supplies the MSVC build tools; no GUI runtime is launched.
         run: |
@@ -234,6 +329,7 @@ jobs:
           cargo --version
 
       - name: Cache Rust dependencies and build artifacts
+        if: env.DOCUMENTATION_ONLY != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -243,17 +339,18 @@ jobs:
           key: cross-platform-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_VERSION }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
 
       - name: Check Rust compilation (all targets, no packaging)
+        if: env.DOCUMENTATION_ONLY != 'true'
         id: compile
         run: cargo check --locked --all-targets
 
       - name: Run Rust library tests
         id: library
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ env.DOCUMENTATION_ONLY != 'true' && !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo test --locked --lib
 
       - name: Run selected Rust integration tests
         id: integration
-        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        if: ${{ env.DOCUMENTATION_ONLY != 'true' && !cancelled() && steps.toolchain.outcome == 'success' }}
         # Keep the macOS selection; managed_target_probe is compiled, not executed.
         run: >-
           cargo test --locked
@@ -264,7 +361,7 @@ jobs:
           --test generation_activation_prototype
 
       - name: Summarize Stage A1 visibility
-        if: always()
+        if: ${{ env.DOCUMENTATION_ONLY != 'true' && always() }}
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
           ## Stage A1: ${{ matrix.os }}
