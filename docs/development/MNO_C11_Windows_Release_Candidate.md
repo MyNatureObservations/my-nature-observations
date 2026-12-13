@@ -2122,23 +2122,43 @@ environments under the agreed support policy.
 Step 208 closed Stage 3 only. C11 closure and public-release authorization
 remain separate.
 
-#### Step 209 — Cleanup and verification transition
+#### Step 209D — Post-Stage 3 cleanup and CI closure (COMPLETE / PASS)
 
-The owner accepted the Step 209A inventory and the completed Step 209B
-cleanup, including Step 209B-1. All ten approved temporary paths were removed.
-The original 141-file evidence manifest and the supplemental twelve-log
-manifest passed. The ordinary checkout, both earlier C11 worktrees and the
-isolated acceptance account were retained.
+**Step 209A — COMPLETE / PASS.** The owner approved ten removal candidates.
+**Step 209B — BLOCKED.** Sandbox restrictions stopped cleanup after five
+removals. **Step 209B-1 — COMPLETE / PASS.** The remaining five were removed,
+bringing the total to ten and approximately 5.76 GiB of allocated material.
+No increase in filesystem free space was confirmed.
 
-Step 209C introduced [lightweight documentation-only CI](testing.md#documentation-only-ci)
+All 141 original acceptance manifest entries passed verification. All twelve
+unique npm debug logs were preserved and verified separately. The ordinary
+development environment, both earlier C11 worktrees, isolated acceptance
+account and reusable Stage 4 evidence were retained.
+
+**Step 209C — COMPLETE / PASS.** The project adopted [lightweight documentation-only CI](testing.md#documentation-only-ci)
 while retaining full application verification for all other changes. The
 owner confirmed green full hosted CI for implementation
 `29f21738e6d360b66ed038d17cc5ce8a3246656f`. PR #45 integrated it into
 `main` in merge commit `1b7d4097e0a573aca0b22db0d9ff20f10bb056a2`.
 
-This Step 209C-1 documentation-only update is the controlled verification
-of the lightweight hosted path. Formal Step 209C closure remains pending
-until the owner confirms the hosted result. Stage 4 remains separate.
+**Step 209C-1 — COMPLETE / PASS.** Codex verified the documentation-only
+classification locally for `636f63c2e80b5d77ce2f30fcde3d1da16cdd953c`.
+The owner confirmed that the hosted classifier returned `documentation-pass`,
+all four existing named checks succeeded on Ubuntu and application tests,
+builds and packaging were skipped.
+
+The owner accepted both hosted paths. Only changes confined to the explicit
+documentation allowlist qualify for lightweight checks. Other changes and
+uncertain classifications receive full verification. Manual full runs remain
+available. Application test coverage and ordinary check names are unchanged.
+No CI implementation blocker remains.
+
+**Next — C11 Stage 4, Restore and MNO Open Import.** Assess existing behavior,
+coverage, platform restrictions and practical acceptance requirements before
+changing implementation. Maintain one product across macOS, Windows and Linux
+with equivalent functionality and data safety. Share code by default and
+require a concrete reason for platform-specific code. Consolidate cross-platform
+verification according to risk and keep the design proportionate.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
