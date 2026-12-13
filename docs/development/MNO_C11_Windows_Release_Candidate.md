@@ -1376,8 +1376,8 @@ The owner approved formal closure of Steps 201–204 and the Step 204C review
 on 10 December 2026. The implementation and agreed automated acceptance are
 complete. Step 205 covers shared PR integration and CI. This acceptance
 record predates PR creation and carries no PR CI result or merge approval.
-Installed-package acceptance remains outstanding under Stage 3E. C11 Stage 3
-and C11 remain open.
+At this milestone installed-package acceptance remained outstanding under
+Stage 3E, and C11 Stage 3 and C11 remained open.
 
 | Step | Owner-approved disposition | Reviewed implementation |
 | --- | --- | --- |
@@ -1497,7 +1497,7 @@ blocker. Assess the npm findings before public release based on affected
 dependencies and their use in MNO. Severity alone cannot establish
 exploitability.
 
-#### Stage 3E — Outstanding installed-package acceptance
+#### Stage 3E — Installed-package acceptance plan
 
 Use installed packages and disposable test profiles on macOS Apple
 Silicon, Windows 11 x64, Fedora 45 KDE x86_64, and Ubuntu 26.04.1 LTS
@@ -1811,28 +1811,129 @@ listed in root `SHA256SUMS.txt`, manifest SHA-256
 `eb0cccd9f92131fb8ac76885b9845b7cdabcd0dea83af4c613a9ef02e43a577d`.
 This local copy provides no independent disaster recovery.
 
-#### Stage 3E — Remaining platform evidence
+#### Step 207D — macOS Stage 3E practical acceptance, 13 December 2026 — COMPLETE / PASS
 
-Only macOS Apple Silicon (Step 207D) still requires installed-package
-acceptance. Await owner approval. Build the internal DMG from the fixed
-implementation above with the accepted Rust 1.100.0 profile. Retain the
-full common checklist and original fixture values with these checkpoints.
+On 13 December 2026 the owner accepted Step 207D-4 and formally closed
+macOS acceptance. Package build and validation, environment preparation,
+owner practical acceptance A–J and independent technical verification all
+passed. The integrated revision was
+`b9c1a85b751e63b9812931e0815e959a2f3a42c5`.
 
-- **P1** — Reopen and verify the saved manual list, photo, both weather
-  records, journal entry and manual link. Capture the admitted state.
-- **P2** — Verify confirmed import and both reimports, stable identities,
-  inactive rows, omitted-checklist preservation, both links and unrelated
-  manual data. Capture the admitted state.
-- **P3** — Establish the populated reference before normal exit. Confirm
-  the intended instance exited and compare a safe offline capture.
-- **P4** — Relaunch the installed app with the same isolated profile,
-  confirm process and admitted journal identity, and compare the
-  populated state. Continue with I2–I4 and populated archive creation.
+| Accepted evidence | Value |
+| --- | --- |
+| Internal package | `My-Nature-Observations-0.4.0-macos-arm64-internal-b9c1a85.dmg`, 11,684,532 bytes |
+| DMG SHA-256 | `8d95036f7e5267aa8742ed6923a3e458dc9d645274abe31b57c1ec0d0da76bd0` |
+| Build and tested platform | Apple Silicon arm64, macOS 27.2.1 (26B131), macOS SDK 27.2 |
+| Deployment minimum | macOS 13.0 in the app plist and Mach-O metadata |
+| Toolchain | Official Rustup Rust and Cargo 1.100.0 on `aarch64-apple-darwin`, rustfmt 1.11.0-stable, cargo-about 0.9.3 |
+| Frontend and packaging | Node 26.15.0, npm 11.21.3, Tauri CLI 2.12.2, locked npm and Cargo dependencies |
 
-Keep platform launch, isolation and capture procedures separate from
-shared offline comparison. Use the final admitted state for
-Backup logical comparison and Open Export payload verification. Recheck
-the original fixtures. C11 Stage 3E and C11 Stage 3 remain open.
+**Build and package validation.** Initial sandboxed dependency fetches failed
+DNS resolution. The approved locked retry succeeded. The first build inherited
+umask 077 for bundle staging and produced owner-only permissions. It was
+excluded from the handoff. A fresh target build under umask 022 reproduced the
+accepted package modes. After normal notice generation and before bundling, the
+five generated MPL source copies inherited mode 0600 from the Cargo cache.
+Their modes were corrected to 0644 and their digests remained unchanged.
+Source and the final signed bundle needed no edits.
+
+The normal i18n, Svelte, frontend build and third-party notice steps passed.
+Stage 2E used Node 26.14.0. The installed 26.15.0 version passed with the same
+dependency locks. npm reported three advisories (low, moderate and high), an
+fsevents install-script policy warning and an npm upgrade notice. The build
+recorded the bundle-identifier suffix and Vite chunk-size warnings. The
+previously observed `rust-objcopy` warning for unavailable `libLLVM.dylib`
+recurred and STABS records remain in the binary. Retain the advisory and
+debug-map observations for public-release assessment.
+
+DMG integrity, read-only mount inspection, arm64 identity, bundle modes,
+third-party notices and strict ad hoc signature checks passed. The internal
+app is ad hoc signed, and the DMG is unsigned and non-notarized. Inspection
+establishes the deployment minimum. Runtime acceptance covers the tested
+macOS version.
+
+**Owner-observed A–J — PASS.** The owner used an account-local installation
+in a fresh standard account and verified empty startup, independent default-off
+preferences, Swedish and English interfaces and preference persistence. Manual
+lookup, paste, count editing, second-list deletion, picker cancellation,
+attachment and preview survival after removal of the working JPEG passed.
+The owner verified manual weather, fetch review cancellation and confirmation,
+journal linking, unlinking and relinking. eBird picker and preview
+cancellation, confirmed import, read-only source fields, linking, identical
+and changed reimport, restart, module deactivation and reactivation, and
+populated Backup and Open Export passed. Preference behaviour and UI actions
+are owner evidence.
+
+**Independent offline verification — PASS.** All five transferred databases
+passed integrity and foreign-key checks at schema 13. P1 retained
+`Syntetiska Ängssjön` (59.33, 18.07), 2026-11-12, 08:15–08:35, with
+Great Tit 4, Eurasian Blue Tit 1 and Eurasian Magpie 3. The manual and fetched
+weather, journal text, manual link and stored 768 × 512 JPEG preview matched
+the accepted fixture and recorded state. The original photograph fixture
+and both CSVs remained unchanged.
+
+| Checkpoint or artifact | SHA-256 |
+| --- | --- |
+| P1-offline | `ae91e3c09142a2e5f2b0b3dcf011a63128b67e74ad431ff2d1604e0d8f6b7b34` |
+| P2-initial | `6324a72cebc528603c5ab68c07e52f7bed4c90910692f36a9dac50138b4a652d` |
+| P2/P3, P4 and P4-i4 | `ec77fa85a062e1a803f0b84db864e8eed220229375c665af656a1138c90ed533` |
+| Stored photograph preview | `db4be886e662e4539f705b9fae0c10d046e5c5672163a285a58f63c89cc1ace1` |
+| Backup | `5e4772add1a93e0306cdbf47b586df6cdc081309bb620769641c81ab486f6e3a` |
+| Open Export | `c7ec172f1776fe8138e440fc7aa350b725d49c8b0d066eec5b98c78052d9fa3d` |
+
+P2-initial matched both CSV A visits and all three active rows. P2 preserved
+visit and row identities, both journal links, both weather records and the
+manual data. Great Tit changed from 6 to 9 with the CSV B comment. Blue Tit
+X remained stored as inactive, and the omitted S990207002 checklist and
+active Magpie 2 were unchanged. P2/P3, P4 and P4-i4 were physically and
+logically identical.
+
+**Archives — PASS.** Both format-14 archives matched the final P4-i4 logical
+state, including inactive data, relationships, photo metadata and preview.
+The export's portable records and reading view passed. External original
+photograph content was excluded under the existing contract. The original
+Open Export filename was retained. Its repeated extension resulted from
+pasting a filename while the save dialog's extension remained outside the
+selection. An extra supplemental assertion of physical Backup database
+identity failed. The embedded Backup database differed only at zero-based
+SQLite header offsets 27, 43 and 95, and full logical equivalence passed the
+unchanged verifier on its first run.
+
+**Transfer and limits.** Owner-authorized administrative authentication
+allowed read-only inventory and transfer as the disposable user without
+permission changes. An initial refusal detected an unlisted Finder
+`.DS_Store`. The retry verified its Finder metadata signature and preserved
+it with the original inventory. Source and transferred evidence were
+unchanged after review. A Zsh wrapper assigned to the reserved variable
+`status` after verification. The command trace and completed verifier
+outputs independently confirmed success.
+
+The checkpoints were offline captures after normal termination, with
+additional close/reopen cycles. P2-offline served as the P3 post-close
+reference. No separate populated pre-close database copy, P2/P3
+pre-termination PID transcript, initial empty snapshot or immediate
+post-identical-reimport snapshot was available. Local eBird additions were
+outside practical coverage. Archive comparison establishes the recorded
+logical state. Full Restore and Open Import proof remains outside scope.
+Ubuntu's original I1 failure remains historically unresolved. The
+controlled Ubuntu retest and subsequent successful platforms establish
+their own results.
+
+**Step 207D-5 — COMPLETE / PASS.** The private macOS Step 207D collection
+under the local C11 Stage 3E acceptance evidence root preserves the accepted
+DMG, original reports and common materials, preparation and transfer
+records, the offline evidence, both archives and verification logs. The
+finalized collection is independently verified against its root
+`SHA256SUMS.txt`. It is durable local evidence.
+
+#### Stage 3E — Platform acceptances complete
+
+The Ubuntu, Fedora, Windows and macOS platform-specific acceptances
+(Steps 207A–D) are formally complete. Step 207E consolidated review and
+Step 208 formal Stage 3 closure remain open. Carry the shared Fedora/macOS
+lesson about restrictive umasks and inherited cache or staging modes into
+Step 207E. The accepted builds used ordinary package modes in private
+staging and verified packaging inputs before bundling.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 
