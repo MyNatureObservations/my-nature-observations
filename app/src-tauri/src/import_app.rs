@@ -811,7 +811,6 @@ mod tests;
 fn windows_protects_admitted_root_and_generation_before_import() {
     use crate::backup::restore::prepare_windows_backup;
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("journal");
     let source_root = temp.path().join("source");
     let (source, path) = crate::ebird_persistence::tests::stage4_fixture(&source_root);
     let mut db = crate::database::open_existing(&path).unwrap();
@@ -825,92 +824,240 @@ fn windows_protects_admitted_root_and_generation_before_import() {
     crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
     db.close().unwrap();
     drop(source);
-    let mut previous = None;
-    for id in ["root-sentinel", "generation-sentinel"] {
-        let state = DatabaseState::default();
-        let active = state.initialize_startup(&root).unwrap();
-        if let Some(previous) = previous.as_ref() {
-            assert_ne!(&active, previous);
-        }
-        let db = crate::database::open_existing(&active).unwrap();
+    use crate::startup::established::windows::{
+        with_import_ack_failure, with_protection_flush_failure,
+    };
+    use crate::startup::{test_file_identity as identity, test_selection_path as selected};
+    use std::fs;
+
+    fn only_child(dir: &Path) -> std::path::PathBuf {
+        let mut files = fs::read_dir(dir).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        assert!(files.next().is_none());
+        path
+    }
+
+    fn count(db: &Connection, id: &str) -> u32 {
+        db.query_row(
+            "SELECT count(*) FROM journal_entries WHERE id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    fn insert(path: &Path, id: &str) {
+        let db = crate::database::open_existing(path).unwrap();
         db.execute(
             "INSERT INTO journal_entries VALUES(?1,'2026-12-13','Sentinel','{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}',2,'c','u')",
             [id],
         ).unwrap();
         db.close().unwrap();
-        if previous.is_none() {
-            let obstruction = root.join("backups");
-            std::fs::write(&obstruction, b"cannot create protection").unwrap();
-            let choice = prepare(&state, &archive).unwrap();
-            assert!(matches!(activate(&state, choice), Err(Error::Failed)));
-            assert_eq!(state.ready_database_path().unwrap(), active);
-            assert!(!root.join("generation-selection.json").exists());
-            std::fs::remove_file(obstruction).unwrap();
-            let choice = prepare(&state, &archive).unwrap();
-            let result =
-                crate::startup::established::windows::with_protection_flush_failure(|| {
-                    activate(&state, choice)
-                });
-            assert!(matches!(result, Err(Error::Failed)));
-            assert_eq!(state.ready_database_path().unwrap(), active);
-            assert!(!root.join("generation-selection.json").exists());
-        }
-        let protections = root.join("backups/pre-restore");
-        let before: std::collections::BTreeSet<_> = std::fs::read_dir(&protections)
-            .into_iter()
-            .flatten()
-            .map(|e| e.unwrap().path())
-            .collect();
-        let choice = prepare(&state, &archive).unwrap();
-        if previous.is_none() {
-            assert!(matches!(activate(&state, choice), Ok(Success::Activated)));
-            assert_eq!(state.windows_restore_outcome(), Some(true));
+    }
+
+    // Ordinary fresh startup already migrated the root and selected a generation.
+    // Use its closed, empty schema-13 database to seed a separate established root.
+    let fresh = temp.path().join("fresh");
+    let seed = DatabaseState::default().initialize_startup(&fresh).unwrap();
+    assert!(fresh.join("backups").is_dir());
+    assert!(
+        only_child(&fresh.join("backups/bird-schema-upgrade"))
+            .join("schema4.sqlite")
+            .is_file()
+    );
+    assert_eq!(identity(&seed), identity(&selected(&fresh, false)));
+    eprintln!("fresh: backups is a directory, schema4 retained, admitted {seed:?}");
+
+    for (managed, id) in [(false, "root-sentinel"), (true, "generation-sentinel")] {
+        let root = temp.path().join(id);
+        let legacy = DatabaseState::default()
+            .initialize_schema4_startup(&root)
+            .unwrap();
+        let root = root.canonicalize().unwrap();
+        assert_eq!(legacy, root.join("mno.sqlite"));
+        if managed {
+            // Migrate a distinguishable root. Only edit the admitted copy afterwards.
+            insert(&legacy, "root-sentinel");
         } else {
-            let result = crate::startup::established::windows::with_import_ack_failure(|| {
-                activate(&state, choice)
-            });
-            assert!(matches!(result, Err(Error::Failed)));
-            assert_eq!(state.windows_restore_outcome(), Some(false));
+            fs::copy(&seed, &legacy).unwrap();
+            insert(&legacy, id);
         }
+        let root_bytes = fs::read(&legacy).unwrap();
+        let root_identity = identity(&legacy);
+        let state = DatabaseState::default();
+        let active = state.initialize_startup(&root).unwrap();
+        let head = root.join("generation-selection.json");
+        let backups = root.join("backups");
+        let protections = backups.join("pre-restore");
+        let active_identity = identity(&active);
+        let db = crate::database::open_existing(&active).unwrap();
+        assert_eq!(
+            db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+                .unwrap(),
+            13
+        );
+        assert_eq!(count(&db, "root-sentinel"), 1);
+        let prior = if managed {
+            assert_eq!(active, selected(&root, false));
+            assert_ne!(active_identity, root_identity);
+            assert_eq!(
+                db.execute(
+                    "UPDATE journal_entries SET id=?1 WHERE id='root-sentinel'",
+                    [id]
+                )
+                .unwrap(),
+                1
+            );
+            Some(fs::read(&head).unwrap())
+        } else {
+            assert_eq!(active, legacy);
+            assert_eq!(active_identity, root_identity);
+            assert!(!head.try_exists().unwrap());
+            assert!(!root.join("generations").try_exists().unwrap());
+            None
+        };
+        assert_eq!(count(&db, id), 1);
+        db.close().unwrap();
+        let before = journal_proof(&active).unwrap();
+        let active_bytes = fs::read(&active).unwrap();
+        let retained = || {
+            assert_eq!(identity(&legacy), root_identity);
+            assert_eq!(fs::read(&legacy).unwrap(), root_bytes);
+            assert_eq!(identity(&active), active_identity);
+            assert_eq!(fs::read(&active).unwrap(), active_bytes);
+            if managed {
+                let copy = only_child(&backups.join("bird-schema-upgrade")).join("schema4.sqlite");
+                assert_eq!(fs::read(copy).unwrap(), root_bytes);
+            }
+        };
+        let unchanged = || {
+            assert_eq!(state.ready_database_path().unwrap(), active);
+            assert_eq!(state.windows_restore_outcome(), None);
+            assert!(!state.windows_import_publishing());
+            assert_eq!(journal_proof(&active).unwrap(), before);
+            if let Some(bytes) = &prior {
+                assert_eq!(fs::read(&head).unwrap(), *bytes);
+                assert_eq!(active, selected(&root, false));
+            } else {
+                assert!(!head.try_exists().unwrap());
+                assert!(!root.join("generations").try_exists().unwrap());
+            }
+            retained();
+        };
+        unchanged();
+        eprintln!(
+            "{id}: schema 13 Ready {active:?}, root {root_identity:?}, active {active_identity:?}"
+        );
+
+        let preview = || {
+            let choice = prepare(&state, &archive).unwrap();
+            assert_eq!(choice.old_content, before);
+            assert_eq!(choice.new_content, expected);
+            choice
+        };
+        if !managed {
+            crate::backup::restore::WindowsCandidate::create_directory(&backups).unwrap();
+        }
+        let obstruction = File::create_new(&protections).unwrap();
+        let obstruction_id = identity(&protections);
+        drop(obstruction);
+        assert!(protections.is_file());
+        assert!(matches!(activate(&state, preview()), Err(Error::Failed)));
+        unchanged();
+        assert_eq!(identity(&protections), obstruction_id);
+        fs::remove_file(&protections).unwrap();
+        let choice = preview();
+        let failure = with_protection_flush_failure(|| activate(&state, choice));
+        assert!(matches!(failure, Err(Error::Failed)));
+        unchanged();
+        assert!(fs::read_dir(&protections).unwrap().next().is_none());
+        eprintln!(
+            "{id}: pre-restore obstruction and flush fault blocked publication, prior selection and files intact"
+        );
+
+        let choice = preview();
+        let token = choice.token.clone();
+        let imports = ImportState::default();
+        *imports.selected.lock().unwrap() = Some(choice);
+        let run = || confirm(&state, &RestoreState::default(), &imports, &token, || {});
+        let result = if managed {
+            with_import_ack_failure(run)
+        } else {
+            run()
+        };
+        assert!(matches!(imports.take(&token), Err(Error::Changed)));
+        assert_eq!(result.activated, !managed);
+        assert_eq!(result.error, managed.then_some(Error::Failed));
+        assert_eq!(state.windows_restore_outcome(), Some(!managed));
         assert!(state.windows_import_publishing());
         assert!(state.operation(None).is_err());
-        let new_protection = std::fs::read_dir(&protections)
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .find(|p| !before.contains(p))
-            .unwrap();
-        assert!(prepare_windows_backup(&new_protection, None).is_ok());
+        let pending = selected(&root, true);
+        assert_ne!(pending, active);
+        let protection = only_child(&protections);
+        assert!(
+            protection
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("pre-import-")
+        );
+        let saved = fs::read(&protection).unwrap();
+        prepare_windows_backup(&protection, None).unwrap();
         let checked = crate::backup::restore::prepare_candidate(
-            &new_protection,
+            &protection,
             Arc::new(AtomicBool::new(false)),
         )
         .unwrap();
-        let saved: u32 = checked
-            .source()
-            .unwrap()
-            .query_row(
-                "SELECT count(*) FROM journal_entries WHERE id=?1",
-                [id],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!(saved, 1);
+        let manifest = checked.manifest();
+        assert_eq!(
+            (manifest.format_version, manifest.database_schema_version),
+            (14, 13)
+        );
+        let snapshot = checked.source().unwrap();
+        assert_eq!(count(snapshot, id), 1);
+        if managed {
+            assert_eq!(count(snapshot, "root-sentinel"), 0);
+        }
+        let proof =
+            crate::storage_content::verified_snapshot_v14(snapshot, &AtomicBool::new(false))
+                .unwrap();
+        assert_eq!(proof.sha256, before.sha256);
+        assert_eq!(proof.entry_count, before.entry_count);
+        drop(checked);
+        retained();
+        eprintln!(
+            "{id}: verified protective Backup 14/13 {protection:?}, acknowledged={}, edits blocked, pending {pending:?}",
+            !managed
+        );
         drop(state);
-        assert!(new_protection.is_file() && active.is_file());
-        previous = Some(active);
+
+        let reopened = DatabaseState::default();
+        let imported = reopened.initialize_startup(&root).unwrap();
+        assert_eq!(imported, pending);
+        assert_eq!(selected(&root, false), imported);
+        assert_eq!(journal_proof(&imported).unwrap(), expected);
+        assert_eq!(fs::read(&protection).unwrap(), saved);
+        retained();
+
+        let (candidate, _) = prepare_windows_backup(&backup, None).unwrap();
+        let maintenance = reopened.maintenance().unwrap();
+        maintenance.publish_windows_restore(&candidate).unwrap();
+        drop(maintenance);
+        assert!(!reopened.windows_import_publishing());
+        let next = selected(&root, true);
+        assert_ne!(next, imported);
+        drop(reopened);
+        let restored = DatabaseState::default();
+        assert_eq!(restored.initialize_startup(&root).unwrap(), next);
+        assert_eq!(selected(&root, false), next);
+        assert_eq!(journal_proof(&next).unwrap(), expected);
+        assert_eq!(fs::read(&protection).unwrap(), saved);
+        retained();
+        eprintln!(
+            "{id}: Import and manual Restore restarts admitted matching proofs, retained data unchanged"
+        );
     }
-    let final_state = DatabaseState::default();
-    let selected = final_state.initialize_startup(&root).unwrap();
-    assert_eq!(journal_proof(&selected).unwrap(), expected);
-    let (candidate, _) = prepare_windows_backup(&backup, None).unwrap();
-    let maintenance = final_state.maintenance().unwrap();
-    maintenance.publish_windows_restore(&candidate).unwrap();
-    drop(maintenance);
-    assert!(!final_state.windows_import_publishing());
-    drop(final_state);
-    let restored = DatabaseState::default();
-    let active = restored.initialize_startup(&root).unwrap();
-    assert_eq!(journal_proof(&active).unwrap(), expected);
 }
 
 #[cfg(all(test, target_os = "linux"))]
