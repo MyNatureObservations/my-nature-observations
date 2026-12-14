@@ -1069,20 +1069,48 @@ fn linux_import_reopens_the_previewed_journal_after_verified_recovery() {
         crate::ebird_persistence::tests::stage4_fixture(&temp.path().join("source"));
     let mut db =
         Connection::open_with_flags(&source_path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert!(db.is_readonly("main").unwrap() && db.is_autocommit());
+    let source_proof = journal_proof(&source_path).unwrap();
     let archive = temp.path().join("source.mno-export");
     crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
     db.close().unwrap();
     let target = temp.path().join("target");
     let state = DatabaseState::default();
-    state.initialize_startup(&target).unwrap();
+    let active = state.initialize_startup(&target).unwrap();
+    let previous = journal_proof(&active).unwrap();
     let choice = prepare(&state, &archive).unwrap();
+    assert_eq!(choice.old_content, previous);
     let proof = choice.new_content.clone();
+    assert_eq!(proof, source_proof);
+    assert_ne!(proof, previous);
     assert!(matches!(activate(&state, choice), Ok(Success::Activated)));
     assert!(state.operation(None).is_err());
     drop(state);
     let reopened = DatabaseState::default();
     assert!(reopened.initialize_startup(&target).is_err());
+    assert!(reopened.operation(None).is_err());
+    let marker = target.join("recovery/activation-v1.json");
+    let record = std::fs::read(&marker).unwrap();
+    // A genuine activation record cannot substitute for installation identity.
+    let installation = target.join(".mno-initialized-v1.json");
+    let saved = temp.path().join("saved-installation");
+    std::fs::rename(&installation, &saved).unwrap();
+    assert!(startup::status(&reopened).is_err());
+    assert!(startup::run(&reopened, startup::Action::FinishNew).is_err());
+    assert!(reopened.ready_database_path().is_err());
+    assert!(reopened.operation(None).is_err());
+    assert_eq!(std::fs::read(&marker).unwrap(), record);
+    assert!(!installation.exists());
+    std::fs::rename(&saved, &installation).unwrap();
+    let view = startup::status(&reopened).unwrap();
+    assert_eq!(view.operation, startup::Operation::Import);
+    assert_eq!(view.phase, startup::Phase::NewInstalled);
+    assert_eq!(view.actions, [startup::Action::FinishNew]);
     startup::run(&reopened, startup::Action::FinishNew).unwrap();
+    assert!(!marker.exists());
+    assert_eq!(reopened.ready_database_path().unwrap(), active);
+    crate::backup::restore_context::activation::assert_protected_journal(&target, &previous);
+    assert!(reopened.operation(None).is_ok());
     assert_eq!(
         journal_proof(&reopened.ready_database_path().unwrap()).unwrap(),
         proof,

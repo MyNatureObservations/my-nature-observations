@@ -586,11 +586,12 @@ mod unix_tests;
 #[cfg(all(test, target_os = "linux"))]
 #[test]
 fn linux_restore_failure_boundaries_and_first_ready_migration() {
+    use crate::backup::restore_context::bird_upgrade::fixture;
     use crate::backup::{BackupKind, create_backup, restore_context::activation};
     use activation::startup::{self, Action};
+    use std::fs;
     let temp = tempfile::tempdir().unwrap();
-    let schema4 = temp.path().join("old.sqlite");
-    crate::database::create_current_database(&schema4).unwrap();
+    let (schema4, _, incoming) = fixture::fixture(temp.path());
     let captured = crate::database::open_existing(&schema4).unwrap();
     let archive = temp.path().join("old.mno-backup");
     let manifest = create_backup(&captured, &archive, BackupKind::Manual).unwrap();
@@ -609,7 +610,9 @@ fn linux_restore_failure_boundaries_and_first_ready_migration() {
     ] {
         let journal = temp.path().join(point);
         let state = DatabaseState::default();
-        state.initialize_startup(&journal).unwrap();
+        let active = state.initialize_startup(&journal).unwrap();
+        let previous = activation::journal_proof(&active).unwrap();
+        assert_eq!(previous.entry_count, 0);
         let choice = validate_selection(&state, archive.clone()).unwrap();
         let result = activation::with_linux_failure(point, || activate_selection(&state, choice));
         assert_eq!(result, Err(Error::Failed), "{point}");
@@ -619,22 +622,58 @@ fn linux_restore_failure_boundaries_and_first_ready_migration() {
         drop(state);
         let reopened = DatabaseState::default();
         let result = reopened.initialize_startup(&journal);
+        let marker = journal.join("recovery/activation-v1.json");
         if let Some(action) = action {
             assert!(result.is_err(), "{point}");
-            assert!(
-                startup::status(&reopened)
-                    .unwrap()
-                    .actions
-                    .contains(&action)
-            );
+            assert!(reopened.operation(None).is_err());
+            assert!(reopened.ready_database_path().is_err());
+            let record = fs::read(&marker).unwrap();
+            let view = startup::status(&reopened).unwrap();
+            assert_eq!(view.operation, startup::Operation::Restore);
+            if action == Action::Continue {
+                assert_eq!(view.phase, startup::Phase::BeforeReplacement);
+                assert!(view.actions.contains(&Action::KeepPrevious));
+                assert_eq!(activation::journal_proof(&active).unwrap(), previous);
+            } else {
+                assert_eq!(view.phase, startup::Phase::NewInstalled);
+            }
+            assert!(view.actions.contains(&action));
             startup::run(&reopened, action).unwrap();
+            assert!(!marker.exists());
+            let audit = fs::read_dir(journal.join("backups/activations"))
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            assert_eq!(fs::read(audit.join("activation-v1.json")).unwrap(), record);
         } else {
             result.unwrap();
+            assert!(!marker.exists());
+            assert_eq!(activation::journal_proof(&active).unwrap(), previous);
         }
-        let db = crate::database::open_existing(&reopened.ready_database_path().unwrap()).unwrap();
+        if point != "before-input" {
+            activation::assert_protected_journal(&journal, &previous);
+        }
+        let ready = reopened.ready_database_path().unwrap();
+        assert_eq!(ready, active);
+        let mut db = crate::database::open_existing(&ready).unwrap();
         let schema: u32 = db
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         assert_eq!(schema, 13);
+        if action.is_some() {
+            let tx = db.transaction().unwrap();
+            assert_eq!(
+                crate::storage_content::verified_snapshot_v5(&tx, &AtomicBool::new(false)).unwrap(),
+                incoming
+            );
+            let copies = fs::read_dir(journal.join("backups/bird-schema-upgrade")).unwrap();
+            assert!(copies.map(Result::unwrap).any(|entry| {
+                let path = entry.path().join("schema4.sqlite");
+                path.is_file()
+                    && activation::journal_proof(&path).unwrap().sha256 == incoming.sha256
+            }));
+        }
     }
 }

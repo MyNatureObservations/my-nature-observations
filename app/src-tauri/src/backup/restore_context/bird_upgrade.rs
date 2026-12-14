@@ -335,7 +335,7 @@ mod tests;
 #[cfg(test)]
 mod acceptance;
 #[cfg(test)]
-mod fixture;
+pub(crate) mod fixture;
 
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) fn initialize_schema6(path: &Path) -> Result<()> {

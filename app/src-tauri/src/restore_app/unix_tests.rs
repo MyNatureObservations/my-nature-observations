@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn ordinary_restore_rejects_replaced_valid_archive_before_recovery() {
-    use crate::backup::{BackupKind, create_backup};
+    use crate::backup::{BackupKind, create_backup, restore_context::activation::journal_proof};
     const CHILD: &str = "MNO_RESTORE_APPROVED_BYTES_TEST";
     let owned_root;
     let root = if let Some(path) = std::env::var_os(CHILD) {
@@ -38,6 +38,7 @@ fn ordinary_restore_rejects_replaced_valid_archive_before_recovery() {
     };
     let state = DatabaseState::default();
     let active = state.initialize_startup(&root.join("data")).unwrap();
+    let approved_proof = journal_proof(&active).unwrap();
     let db = crate::database::open_existing(&active).unwrap();
     let approved = root.join("approved.mno-backup");
     let other = root.join("other.mno-backup");
@@ -48,12 +49,15 @@ fn ordinary_restore_rejects_replaced_valid_archive_before_recovery() {
     ).unwrap();
     create_backup(&db, &other, BackupKind::Manual).unwrap();
     db.close().unwrap();
+    let previous = journal_proof(&active).unwrap();
+    assert_ne!(previous, approved_proof);
     let choice = validate_selection(&state, approved.clone()).unwrap();
     let (candidate, _) =
         crate::backup::restore::prepare_unix_snapshot(&approved, Some(&choice.hash)).unwrap();
     std::fs::rename(other, approved).unwrap();
     assert_eq!(activate_selection(&state, choice), Err(Error::Changed));
     assert_eq!(state.ready_database_path().unwrap(), active);
+    assert_eq!(journal_proof(&active).unwrap(), previous);
     assert!(!active.parent().unwrap().join("recovery").exists());
 
     // A replacement after candidate preparation cannot reach the archive reader.
@@ -73,7 +77,9 @@ fn ordinary_restore_rejects_replaced_valid_archive_before_recovery() {
     assert!(reopened.initialize_startup(journal).is_err());
     use crate::backup::restore_context::activation::startup;
     startup::run(&reopened, startup::Action::FinishNew).unwrap();
-    let db = crate::database::open_existing(&reopened.ready_database_path().unwrap()).unwrap();
+    let ready = reopened.ready_database_path().unwrap();
+    assert_eq!(journal_proof(&ready).unwrap(), approved_proof);
+    let db = crate::database::open_existing(&ready).unwrap();
     let count: u32 = db
         .query_row("SELECT count(*) FROM journal_entries", [], |r| r.get(0))
         .unwrap();

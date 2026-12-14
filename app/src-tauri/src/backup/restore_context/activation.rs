@@ -184,11 +184,36 @@ pub(crate) fn with_linux_failure<T>(name: &'static str, action: impl FnOnce() ->
         }
     }
     let _reset = Reset(LINUX_FAILURE.replace(Some(name)));
-    action()
+    let result = action();
+    assert_eq!(
+        LINUX_FAILURE.get(),
+        None,
+        "unreached activation point: {name}"
+    );
+    result
 }
+
+// Each synthetic target starts with no pre-restore backups.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn assert_protected_journal(root: &Path, previous: &crate::open_import::ContentProof) {
+    let mut archives = fs::read_dir(root.join("backups/pre-restore"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "mno-backup"));
+    let archive = archives.next().unwrap();
+    assert!(archives.next().is_none());
+    let candidate =
+        crate::backup::restore::prepare_candidate(&archive, Arc::new(AtomicBool::new(false)))
+            .unwrap();
+    let proof = preserved_fingerprint_v14(&candidate, &AtomicBool::new(false)).unwrap();
+    assert_eq!(proof.version, previous.version);
+    assert_eq!(proof.sha256, previous.sha256);
+}
+
 fn point(_name: &str) -> Outcome<()> {
     #[cfg(all(test, target_os = "linux"))]
     if LINUX_FAILURE.get() == Some(_name) {
+        LINUX_FAILURE.set(None);
         return Err(std::io::Error::other("injected Linux activation failure").into());
     }
     #[cfg(all(test, target_os = "macos"))]
