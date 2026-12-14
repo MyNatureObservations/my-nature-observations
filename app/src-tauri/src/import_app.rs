@@ -41,7 +41,7 @@ pub(crate) enum Error {
     InvalidPackage,
     Changed,
     Failed,
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     Unsupported,
 }
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -124,14 +124,29 @@ fn setting_count(path: &Path, private_candidate: bool) -> Result<u64, Error> {
     db.close().map_err(|_| Error::Failed)?;
     count.try_into().map_err(|_| Error::Failed)
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::backup::restore_context::activation::journal_proof;
+
+#[cfg(windows)]
+fn journal_proof(path: &Path) -> Result<open_import::ContentProof, Error> {
+    let mut db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )
+    .map_err(|_| Error::Failed)?;
+    let proof = open_import::verify_database_version(&mut db, &AtomicBool::new(false), 14)
+        .map_err(|_| Error::Failed)?;
+    db.close().map_err(|_| Error::Failed)?;
+    Ok(proof)
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn prepare(state: &DatabaseState, path: &Path) -> Result<Choice, Error> {
     let active = state.ready_database_path().map_err(|_| Error::Busy)?;
     let permit = state.operation(None).map_err(|_| Error::Busy)?;
     let generation = permit.snapshot(()).generation;
     // This is only a preview. The authoritative check remains under Maintenance.
-    let old_content = crate::backup::restore_context::activation::journal_proof(&active)
-        .map_err(|_| Error::Failed)?;
+    let old_content = journal_proof(&active).map_err(|_| Error::Failed)?;
     let mut original = File::open(path).map_err(|_| Error::InvalidPackage)?;
     if !original
         .metadata()
@@ -343,7 +358,7 @@ enum Success {
     Activated,
     Prepared,
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn activate(state: &DatabaseState, mut choice: Choice) -> Result<Success, Error> {
     let active = state.ready_database_path().map_err(|_| Error::Busy)?;
     let maintenance = state.maintenance().map_err(|_| Error::Busy)?;
@@ -602,6 +617,66 @@ fn activate(state: &DatabaseState, mut choice: Choice) -> Result<Success, Error>
     drop(activated);
     Ok(Success::Activated) // V1 disk activation only. Never Ready in this process.
 }
+#[cfg(windows)]
+fn activate(state: &DatabaseState, mut choice: Choice) -> Result<Success, Error> {
+    let maintenance = state.maintenance().map_err(|_| Error::Busy)?;
+    if maintenance.generation() != choice.generation
+        || digest(&mut choice.original)? != choice.hash
+        || digest(&mut choice.archive)? != choice.hash
+    {
+        return Err(Error::Changed);
+    }
+    let (root, path) = maintenance
+        .windows_import_source()
+        .map_err(|_| Error::Failed)?;
+    if journal_proof(&path)? != choice.old_content {
+        return Err(Error::Changed);
+    }
+    let staging =
+        crate::backup::restore::private::PrivateDir::new(&root).map_err(|_| Error::Failed)?;
+    let flag = AtomicBool::new(false);
+    let incoming = open_import::build_for_schema13(
+        &mut choice.archive,
+        staging.path(),
+        &flag,
+        choice.source_format,
+    )
+    .map_err(|_| Error::InvalidPackage)?;
+    if incoming.proof() != &choice.new_content {
+        return Err(Error::Changed);
+    }
+    let candidate = crate::backup::restore::WindowsCandidate::from_upgrade(incoming.path())
+        .map_err(|_| Error::Failed)?;
+    if journal_proof(incoming.path())? != choice.new_content {
+        return Err(Error::Changed);
+    }
+    let mut source = Connection::open_with_flags(
+        &path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )
+    .map_err(|_| Error::Failed)?;
+    if open_import::verify_database_version(&mut source, &flag, 14).map_err(|_| Error::Failed)?
+        != choice.old_content
+    {
+        return Err(Error::Changed);
+    }
+    crate::backup::protect_windows_import(
+        &root,
+        maintenance.operation_id(),
+        &source,
+        &choice.old_content,
+    )
+    .map_err(|_| Error::Failed)?;
+    source.close().map_err(|_| Error::Failed)?;
+    maintenance
+        .windows_import_source()
+        .map_err(|_| Error::Failed)?;
+    maintenance
+        .publish_windows_import(&candidate)
+        .map_err(|_| Error::Failed)?;
+    Ok(Success::Activated)
+}
+
 fn report(
     state: &DatabaseState,
     result: Result<Success, Error>,
@@ -620,7 +695,7 @@ fn report(
 }
 #[tauri::command]
 pub(crate) fn open_import_available() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", target_os = "linux", windows))
 }
 
 #[tauri::command]
@@ -636,7 +711,7 @@ pub(crate) async fn choose_open_import(
         // Clearing is only for starting a new picker while holding the shared
         // reservation. No newer selection can be installed until it returns.
         imports.clear()?;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         {
             let Some(file) = app
                 .dialog()
@@ -663,7 +738,7 @@ pub(crate) async fn choose_open_import(
             *imports.selected.lock().map_err(|_| Error::Failed)? = Some(choice);
             Ok(Some(selection))
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = (window, dialog_title);
             Err(Error::Unsupported)
@@ -695,11 +770,11 @@ fn confirm(
         };
     };
     let result = imports.take(token).and_then(|choice| {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         {
             activate(state, choice)
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = choice;
             Err(Error::Unsupported)
@@ -730,3 +805,136 @@ pub(crate) async fn activate_open_import(app: tauri::AppHandle, token: String) -
 }
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_protects_admitted_root_and_generation_before_import() {
+    use crate::backup::restore::prepare_windows_backup;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("journal");
+    let source_root = temp.path().join("source");
+    let (source, path) = crate::ebird_persistence::tests::stage4_fixture(&source_root);
+    let mut db = crate::database::open_existing(&path).unwrap();
+    let expected =
+        open_import::verify_database_version(&mut db, &AtomicBool::new(false), 14).unwrap();
+    let backup = temp.path().join("source.mno-backup");
+    crate::backup::create_backup(&db, &backup, crate::backup::BackupKind::Manual).unwrap();
+    let archive = temp.path().join("source.mno-export");
+    crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
+    db.close().unwrap();
+    drop(source);
+    let mut previous = None;
+    for id in ["root-sentinel", "generation-sentinel"] {
+        let state = DatabaseState::default();
+        let active = state.initialize_startup(&root).unwrap();
+        if let Some(previous) = previous.as_ref() {
+            assert_ne!(&active, previous);
+        }
+        let db = crate::database::open_existing(&active).unwrap();
+        db.execute(
+            "INSERT INTO journal_entries VALUES(?1,'2026-12-13','Sentinel','{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}',2,'c','u')",
+            [id],
+        ).unwrap();
+        db.close().unwrap();
+        if previous.is_none() {
+            let obstruction = root.join("backups");
+            std::fs::write(&obstruction, b"cannot create protection").unwrap();
+            let choice = prepare(&state, &archive).unwrap();
+            assert!(matches!(activate(&state, choice), Err(Error::Failed)));
+            assert_eq!(state.ready_database_path().unwrap(), active);
+            assert!(!root.join("generation-selection.json").exists());
+            std::fs::remove_file(obstruction).unwrap();
+            let choice = prepare(&state, &archive).unwrap();
+            let result =
+                crate::startup::established::windows::with_protection_flush_failure(|| {
+                    activate(&state, choice)
+                });
+            assert!(matches!(result, Err(Error::Failed)));
+            assert_eq!(state.ready_database_path().unwrap(), active);
+            assert!(!root.join("generation-selection.json").exists());
+        }
+        let protections = root.join("backups/pre-restore");
+        let before: std::collections::BTreeSet<_> = std::fs::read_dir(&protections)
+            .into_iter()
+            .flatten()
+            .map(|e| e.unwrap().path())
+            .collect();
+        let choice = prepare(&state, &archive).unwrap();
+        if previous.is_none() {
+            assert!(matches!(activate(&state, choice), Ok(Success::Activated)));
+            assert_eq!(state.windows_restore_outcome(), Some(true));
+        } else {
+            let result = crate::startup::established::windows::with_import_ack_failure(|| {
+                activate(&state, choice)
+            });
+            assert!(matches!(result, Err(Error::Failed)));
+            assert_eq!(state.windows_restore_outcome(), Some(false));
+        }
+        assert!(state.windows_import_publishing());
+        assert!(state.operation(None).is_err());
+        let new_protection = std::fs::read_dir(&protections)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| !before.contains(p))
+            .unwrap();
+        assert!(prepare_windows_backup(&new_protection, None).is_ok());
+        let checked = crate::backup::restore::prepare_candidate(
+            &new_protection,
+            Arc::new(AtomicBool::new(false)),
+        )
+        .unwrap();
+        let saved: u32 = checked
+            .source()
+            .unwrap()
+            .query_row(
+                "SELECT count(*) FROM journal_entries WHERE id=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(saved, 1);
+        drop(state);
+        assert!(new_protection.is_file() && active.is_file());
+        previous = Some(active);
+    }
+    let final_state = DatabaseState::default();
+    let selected = final_state.initialize_startup(&root).unwrap();
+    assert_eq!(journal_proof(&selected).unwrap(), expected);
+    let (candidate, _) = prepare_windows_backup(&backup, None).unwrap();
+    let maintenance = final_state.maintenance().unwrap();
+    maintenance.publish_windows_restore(&candidate).unwrap();
+    drop(maintenance);
+    assert!(!final_state.windows_import_publishing());
+    drop(final_state);
+    let restored = DatabaseState::default();
+    let active = restored.initialize_startup(&root).unwrap();
+    assert_eq!(journal_proof(&active).unwrap(), expected);
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn linux_import_reopens_the_previewed_journal_after_verified_recovery() {
+    use crate::backup::restore_context::activation::startup;
+    let temp = tempfile::tempdir().unwrap();
+    let (_source, source_path) =
+        crate::ebird_persistence::tests::stage4_fixture(&temp.path().join("source"));
+    let mut db = crate::database::open_existing(&source_path).unwrap();
+    let archive = temp.path().join("source.mno-export");
+    crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
+    db.close().unwrap();
+    let target = temp.path().join("target");
+    let state = DatabaseState::default();
+    state.initialize_startup(&target).unwrap();
+    let choice = prepare(&state, &archive).unwrap();
+    let proof = choice.new_content.clone();
+    assert!(matches!(activate(&state, choice), Ok(Success::Activated)));
+    assert!(state.operation(None).is_err());
+    drop(state);
+    let reopened = DatabaseState::default();
+    assert!(reopened.initialize_startup(&target).is_err());
+    startup::run(&reopened, startup::Action::FinishNew).unwrap();
+    assert_eq!(
+        journal_proof(&reopened.ready_database_path().unwrap()).unwrap(),
+        proof,
+    );
+}

@@ -1,15 +1,15 @@
 //! App boundary for staged startup recovery. Never calls the abandoned reset engine.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::backup::restore_context::activation::startup as engine;
 use crate::{database, database_state::DatabaseState};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use engine::{Action, View};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[derive(serde::Deserialize)]
 pub(crate) enum Action {}
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[derive(Serialize)]
 pub(crate) struct View {}
 #[derive(Serialize)]
@@ -24,15 +24,20 @@ pub(crate) enum Mode {
     WindowsRestorePending,
     #[cfg(windows)]
     WindowsRestoreUncertain,
+    #[cfg(windows)]
+    WindowsImportPending,
+    #[cfg(windows)]
+    WindowsImportUncertain,
 }
 #[tauri::command]
 pub(crate) fn database_mode(state: tauri::State<'_, DatabaseState>) -> Mode {
     #[cfg(windows)]
     if let Some(acknowledged) = state.windows_restore_outcome() {
-        return if acknowledged {
-            Mode::WindowsRestorePending
-        } else {
-            Mode::WindowsRestoreUncertain
+        return match (state.windows_import_publishing(), acknowledged) {
+            (false, true) => Mode::WindowsRestorePending,
+            (false, false) => Mode::WindowsRestoreUncertain,
+            (true, true) => Mode::WindowsImportPending,
+            (true, false) => Mode::WindowsImportUncertain,
         };
     }
     #[cfg(windows)]
@@ -49,20 +54,20 @@ pub(crate) fn database_mode(state: tauri::State<'_, DatabaseState>) -> Mode {
 }
 #[tauri::command]
 pub(crate) async fn recovery_status(app: tauri::AppHandle) -> Result<View, String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     return tauri::async_runtime::spawn_blocking(move || {
         engine::status(&app.state::<DatabaseState>()).map_err(|_| "restore_blocked".to_owned())
     })
     .await
     .map_err(|_| "restore_blocked".to_owned())?;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         let _ = app;
         Err("restore_unsupported".into())
     }
 }
 // Retain the existing app-work reservation through DataLocation/event publication.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn run_owned<'a>(
     state: &DatabaseState,
     shared: &'a crate::restore_app::RestoreState,
@@ -80,7 +85,7 @@ pub(crate) async fn run_recovery(
     action: Action,
     previous_confirmation: Option<String>,
 ) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     return tauri::async_runtime::spawn_blocking(move || {
         let shared = app.state::<crate::restore_app::RestoreState>();
         let state = app.state::<DatabaseState>();
@@ -96,7 +101,7 @@ pub(crate) async fn run_recovery(
     })
     .await
     .map_err(|_| "restore_blocked".to_owned())?;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         let _ = (app, action, previous_confirmation);
         Err("restore_unsupported".into())

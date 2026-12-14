@@ -228,54 +228,60 @@ fn v2(session: &RecoverySession<'_, '_>) -> Outcome<bool> {
         super::parse_marker(&bytes)?;
         return Ok(false);
     }
-    if serde_json::from_slice::<Header>(&bytes).is_ok_and(|h| {
-        (h.format == "mno-database-activation"
-            && matches!(h.version, 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12))
-            || (h.format == IMPORT_FORMAT && h.version == 4)
-            || (h.format == IMPORT_FORMAT
-                && matches!(
-                    h.version,
-                    5 | 6
-                        | 7
-                        | 8
-                        | 9
-                        | 10
-                        | 11
-                        | 12
-                        | 13
-                        | 14
-                        | 15
-                        | 16
-                        | 17
-                        | 18
-                        | 19
-                        | 20
-                        | 21
-                        | 22
-                        | 23
-                        | 24
-                        | 25
-                        | 26
-                        | 27
-                        | 28
-                        | 29
-                        | 30
-                        | 31
-                        | 32
-                        | 33
-                        | 34
-                        | 35
-                        | 36
-                        | 37
-                        | 38
-                        | 39
-                        | 40
-                        | 41
-                ))
-    }) {
-        return Ok(false);
+    #[cfg(target_os = "linux")]
+    return Err(Error::Binding);
+
+    #[cfg(target_os = "macos")]
+    {
+        if serde_json::from_slice::<Header>(&bytes).is_ok_and(|h| {
+            (h.format == "mno-database-activation"
+                && matches!(h.version, 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12))
+                || (h.format == IMPORT_FORMAT && h.version == 4)
+                || (h.format == IMPORT_FORMAT
+                    && matches!(
+                        h.version,
+                        5 | 6
+                            | 7
+                            | 8
+                            | 9
+                            | 10
+                            | 11
+                            | 12
+                            | 13
+                            | 14
+                            | 15
+                            | 16
+                            | 17
+                            | 18
+                            | 19
+                            | 20
+                            | 21
+                            | 22
+                            | 23
+                            | 24
+                            | 25
+                            | 26
+                            | 27
+                            | 28
+                            | 29
+                            | 30
+                            | 31
+                            | 32
+                            | 33
+                            | 34
+                            | 35
+                            | 36
+                            | 37
+                            | 38
+                            | 39
+                            | 40
+                            | 41
+                    ))
+        }) {
+            return Ok(false);
+        }
+        super::marker_contract::is_v2(&bytes)
     }
-    super::marker_contract::is_v2(&bytes)
 }
 pub(crate) fn status(state: &DatabaseState) -> Outcome<View> {
     let session = state.recovery_session().map_err(|_| Error::Coordination)?;
@@ -465,12 +471,12 @@ pub(crate) fn run_confirmed(
         .admit_activation_verified(proof)
         .map_err(|_| Error::Verification)
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 // Existing interruption fixtures exercise the same production dispatch and
 // admission, rather than a separate test executor.
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) fn run_v2_for_test(state: &DatabaseState) -> Outcome<()> {
     let view = status(state)?;
     let action = view

@@ -310,7 +310,7 @@ pub(crate) mod pending;
 mod close;
 
 // macOS staged activation. Ready requires the verified startup completion.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) mod activation;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]

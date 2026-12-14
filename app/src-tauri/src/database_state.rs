@@ -34,6 +34,8 @@ pub(crate) struct DatabaseState {
     recovery_required: AtomicBool,
     #[cfg(windows)]
     windows_restore_acknowledged: AtomicBool,
+    #[cfg(windows)]
+    windows_import_publishing: AtomicBool,
     #[cfg(test)]
     legacy_protocol_fixture: AtomicBool,
     #[cfg(test)]
@@ -52,6 +54,8 @@ impl Default for DatabaseState {
             recovery_required: AtomicBool::new(false),
             #[cfg(windows)]
             windows_restore_acknowledged: AtomicBool::new(false),
+            #[cfg(windows)]
+            windows_import_publishing: AtomicBool::new(false),
             #[cfg(test)]
             legacy_protocol_fixture: AtomicBool::new(false),
             #[cfg(test)]
@@ -165,6 +169,11 @@ impl DatabaseState {
             Some(crate::startup::StartupOutcome::Ready(_))
         ) && self.recovery_required.load(Ordering::Acquire))
         .then(|| self.windows_restore_acknowledged.load(Ordering::Acquire))
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn windows_import_publishing(&self) -> bool {
+        self.windows_import_publishing.load(Ordering::Acquire)
     }
 
     // Shell status only; neither method changes phase or grants admission.
@@ -392,7 +401,7 @@ impl<'s> Maintenance<'s> {
     pub(crate) fn recovery_session(
         &self,
     ) -> Result<recovery_session::RecoverySession<'_, 's>, String> {
-        if !cfg!(target_os = "macos") {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
             return Err("database_recovery_unsupported".into());
         }
         let session = recovery_session::RecoverySession::running(self)?;
@@ -400,15 +409,48 @@ impl<'s> Maintenance<'s> {
         Ok(session)
     }
     #[cfg(windows)]
+    pub(crate) fn windows_import_source(
+        &self,
+    ) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+        self.ensure_usable()?;
+        let Some(crate::startup::StartupOutcome::Ready(ready)) = self.state.directory.get() else {
+            return Err("database_startup_blocked".into());
+        };
+        ready.windows_import_source()
+    }
+
+    #[cfg(windows)]
     pub(crate) fn publish_windows_restore(
         &self,
         candidate: &crate::backup::restore::WindowsCandidate,
+    ) -> Result<(), String> {
+        self.publish_windows_replacement(candidate, false)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn publish_windows_import(
+        &self,
+        candidate: &crate::backup::restore::WindowsCandidate,
+    ) -> Result<(), String> {
+        self.publish_windows_replacement(candidate, true)
+    }
+
+    #[cfg(windows)]
+    fn publish_windows_replacement(
+        &self,
+        candidate: &crate::backup::restore::WindowsCandidate,
+        importing: bool,
     ) -> Result<(), String> {
         self.ensure_usable()?;
         let Some(crate::startup::StartupOutcome::Ready(ready)) = self.state.directory.get() else {
             return Err("database_startup_blocked".into());
         };
-        ready.publish_windows_restore(candidate, || self.require_recovery())?;
+        ready.publish_windows_restore(candidate, || {
+            self.state
+                .windows_import_publishing
+                .store(importing, Ordering::Release);
+            self.require_recovery();
+        })?;
         self.state
             .windows_restore_acknowledged
             .store(true, Ordering::Release);
@@ -640,7 +682,7 @@ mod sidecar_startup_tests {
 pub(crate) mod maintenance_retention;
 
 // Admission accepts only the verified, one-use startup activation owner.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl DatabaseState {
     pub(crate) fn admit_activation_verified(
         &self,

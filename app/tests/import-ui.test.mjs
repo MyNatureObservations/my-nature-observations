@@ -165,14 +165,12 @@ test('replacement preview keeps both counts and requires explicit confirmation',
   h.calls[0].resolve({ token: 'replace-only', entry_count: 42, existing_entry_count: 37 }); await choosing;
   assert.equal(h.run('existingEntryCount'), 37); assert.equal(h.run('entryCount'), 42);
   assert.equal(h.calls.length, 1, 'preview cannot prepare an episode');
-  assert.match(source, /existingEntryCount > 0/);
   assert.match(source, /import_current_count\(\{ count: existingEntryCount \}/);
   assert.match(source, /import_incoming_count\(\{ count: entryCount \}/);
-  assert.match(source, /function hasExistingData\(\)[\s\S]*existingSettingCount > 0/);
-  assert.match(source, /phase === "confirmed" && hasExistingData\(\) \? m.import_replace_title/);
   assert.match(source, /import_replace_valid/);
   assert.match(source, /import_replace_startup/);
-  assert.match(source, /import_replace_confirm/); assert.match(source, /import_replace_button/);
+  assert.match(source, /phase === "confirmed"[\s\S]*import_replace_confirm/);
+  assert.doesNotMatch(source, /m\.import_confirm\(/); assert.match(source, /import_replace_button/);
   const activating = h.run('activate()'); assert.equal(h.calls[1].args.token, 'replace-only');
   h.calls[1].resolve({ activated: false, prepared: true, error: null, mode: 'blocked' }); await activating;
   assert.equal(h.blocks(), 1); assert.equal(h.run('phase'), 'blocked'); assert.equal(h.canLeave(), false);

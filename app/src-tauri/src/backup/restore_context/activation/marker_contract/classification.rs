@@ -364,7 +364,7 @@ fn classify(session: &RecoverySession<'_, '_>, flag: Arc<AtomicBool>) -> Result<
         ),
     })
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 // Decision validation only; no persistence or transition authority.
@@ -432,10 +432,10 @@ pub(in crate::backup::restore_context::activation) fn select_previous(
     decision::publish_confirmed(session, confirmation)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod production_tests;
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 fn inspect(
     path: &Path,
     flag: Arc<AtomicBool>,

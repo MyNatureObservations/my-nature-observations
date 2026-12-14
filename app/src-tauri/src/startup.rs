@@ -274,6 +274,13 @@ pub(crate) struct StartupReady {
 }
 impl StartupReady {
     #[cfg(windows)]
+    pub(crate) fn windows_import_source(&self) -> Result<(PathBuf, PathBuf), String> {
+        self.ensure_current()?;
+        let lease = self.lease()?;
+        sidecars::check(&self.path, &mut |path| fs::symlink_metadata(path))?;
+        Ok((lease.root.clone(), self.path.clone()))
+    }
+    #[cfg(windows)]
     pub(crate) fn publish_windows_restore(
         &self,
         candidate: &crate::backup::restore::WindowsCandidate,

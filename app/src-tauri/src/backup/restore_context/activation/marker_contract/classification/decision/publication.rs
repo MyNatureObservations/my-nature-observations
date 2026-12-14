@@ -214,5 +214,5 @@ fn publish_with_barrier(
         cause,
     })
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;

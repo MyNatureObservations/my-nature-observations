@@ -1,4 +1,4 @@
-//! Separate schema-0 database + atomic local activation (macOS only).
+//! Shared root-based activation for macOS and Linux.
 //! The marker deliberately remains: disk replacement is NOT Ready admission.
 //! Cooperative local-process model: Maintenance and DirectoryLease exclude MNO
 //! operations; pathname metadata is not protection against an active same-user
@@ -10,7 +10,7 @@ use crate::backup::{
     pre_restore::durability::{self, SyncPoint},
 };
 use crate::database_state::recovery_session::RecoverySession;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 use rusqlite::ffi;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -170,10 +170,30 @@ fn cancel(flag: &AtomicBool) -> Outcome<()> {
         Ok(())
     }
 }
+#[cfg(all(test, target_os = "linux"))]
+thread_local! {
+    static LINUX_FAILURE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn with_linux_failure<T>(name: &'static str, action: impl FnOnce() -> T) -> T {
+    struct Reset(Option<&'static str>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            LINUX_FAILURE.set(self.0);
+        }
+    }
+    let _reset = Reset(LINUX_FAILURE.replace(Some(name)));
+    action()
+}
 fn point(_name: &str) -> Outcome<()> {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux"))]
+    if LINUX_FAILURE.get() == Some(_name) {
+        return Err(std::io::Error::other("injected Linux activation failure").into());
+    }
+    #[cfg(all(test, target_os = "macos"))]
     return tests::point(_name);
-    #[cfg(not(test))]
+    #[cfg(not(all(test, target_os = "macos")))]
     Ok(())
 }
 fn sync_file(path: &Path, name: &str) -> Outcome<()> {
@@ -225,9 +245,9 @@ fn fingerprint(candidate: &PreparedRestore, flag: Arc<AtomicBool>) -> Outcome<Co
     Ok(content.into())
 }
 fn close(db: Connection) {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     let result = tests::close(db);
-    #[cfg(not(test))]
+    #[cfg(not(all(test, target_os = "macos")))]
     let result = db.close();
     if let Err(_original_connection_and_error) = result {
         std::process::abort();
@@ -762,13 +782,33 @@ pub(crate) fn activate<'m, 's>(
     archive: &Path,
     flag: Arc<AtomicBool>,
 ) -> Outcome<DiskActivated<'m, 's>> {
+    activate_with(maintenance, flag, |flag| {
+        super::super::restore::prepare_candidate(archive, flag)
+    })
+}
+
+pub(crate) fn activate_approved<'m, 's>(
+    maintenance: &'m Maintenance<'s>,
+    incoming: super::super::restore::PreparedRestore,
+    flag: Arc<AtomicBool>,
+) -> Outcome<DiskActivated<'m, 's>> {
+    activate_with(maintenance, flag, |_| Ok(incoming))
+}
+
+fn activate_with<'m, 's>(
+    maintenance: &'m Maintenance<'s>,
+    flag: Arc<AtomicBool>,
+    prepare: impl FnOnce(
+        Arc<AtomicBool>,
+    )
+        -> std::result::Result<super::super::restore::PreparedRestore, PrepareError>,
+) -> Outcome<DiskActivated<'m, 's>> {
     maintenance
         .ensure_usable()
         .map_err(|_| Error::Coordination)?;
     cancel(&flag)?;
     point("before-input")?;
-    let incoming = super::super::restore::prepare_candidate(archive, flag.clone())
-        .map_err(Error::Candidate)?;
+    let incoming = prepare(flag.clone()).map_err(Error::Candidate)?;
     point("input-verified")?;
     let session = maintenance
         .recovery_session()
@@ -983,7 +1023,7 @@ pub(crate) fn activate<'m, 's>(
     let writer = work.writer.as_mut().unwrap();
     writer.busy_timeout(std::time::Duration::ZERO)?;
     writer.execute_batch("PRAGMA synchronous=EXTRA; PRAGMA fullfsync=ON;")?;
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     tests::configure(writer)?;
     point("before-copy")?;
     copy(
@@ -1100,7 +1140,7 @@ pub(crate) fn activate<'m, 's>(
         return Err(Error::Verification);
     }
     point("before-close")?;
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     tests::configure_close(work.writer.as_ref().unwrap());
     work.active
         .as_ref()
@@ -1243,38 +1283,25 @@ pub(super) fn copy(source: &Connection, target: &mut Connection, flag: &AtomicBo
             point(name)
         },
         |rc| {
-            #[cfg(test)]
+            #[cfg(all(test, target_os = "macos"))]
             let rc = tests::step(rc);
             rc
         },
         |rc| {
-            #[cfg(test)]
+            #[cfg(all(test, target_os = "macos"))]
             let rc = tests::finish(rc);
             rc
         },
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 pub(crate) mod startup;
 
 // Internal import integration; no Tauri command or UI entry.
 pub(crate) mod importing;
-
-// Read-only preview for the app confirmation, with the same strict validator.
-// No PreparedRestore or descriptor ownership escapes this backup boundary.
-pub(crate) fn validate_archive(path: &Path) -> Outcome<String> {
-    let candidate =
-        super::super::restore::prepare_candidate(path, Arc::new(AtomicBool::new(false)))
-            .map_err(Error::Candidate)?;
-    match candidate.try_close() {
-        Ok(files) => drop(files),
-        Err(_original) => std::process::abort(),
-    }
-    crate::backup::digest_file(path).map_err(|_| Error::Verification)
-}
 
 // Separate v2 preparation and startup contracts; all admission uses startup.
 mod marker_contract;
@@ -1581,7 +1608,7 @@ fn preserved_fingerprint_v11(c: &PreparedRestore, f: &AtomicBool) -> Outcome<Con
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod photo_marker_tests {
     use super::*;
     fn marker(source: u32) -> Marker {

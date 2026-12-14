@@ -86,6 +86,37 @@ pub(crate) fn fixture_at_schema(
     (state, path)
 }
 
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) fn stage4_fixture(root: &std::path::Path) -> (DatabaseState, std::path::PathBuf) {
+    let (state, path) = fixture_at(root);
+    let primary = input("S100");
+    let mut expanded = primary.clone();
+    let mut row = expanded.rows[0].clone();
+    row.insert("Scientific Name".into(), "Synthetic second taxon".into());
+    expanded.rows.push(row);
+    apply(&state, &[expanded]).unwrap();
+    additions(&path);
+    apply(&state, &[primary]).unwrap();
+    let db = database::open_existing(&path).unwrap();
+    db.execute(
+        "UPDATE journal_image_assets SET original_path=?1",
+        [r"\\synthetic-server\photos\Lake å.png"],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE bird_row_photos SET original_path=?1",
+        [r"C:\Synthetic\Lake å.png"],
+    )
+    .unwrap();
+    let place: String = db
+        .query_row("SELECT id FROM places", [], |r| r.get(0))
+        .unwrap();
+    db.execute("INSERT INTO weather_default_place VALUES(1,?1,1)", [&place])
+        .unwrap();
+    db.close().unwrap();
+    (state, path)
+}
+
 fn seed_fixture(root: &std::path::Path, state: &DatabaseState, path: &std::path::Path) {
     let db = database::open_existing(path).unwrap();
     for id in ["entry", "other"] {

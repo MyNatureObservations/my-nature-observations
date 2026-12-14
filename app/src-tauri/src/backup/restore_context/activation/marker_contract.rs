@@ -224,7 +224,7 @@ fn parse(bytes: &[u8]) -> Outcome<Contract> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 // Shared production and test execution; parsing alone grants no authority.

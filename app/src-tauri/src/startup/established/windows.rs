@@ -211,6 +211,25 @@ pub(crate) fn pin_upgrade_file(path: &Path) -> io::Result<File> {
     managed_layout::open_single_file(path, 1, false)
 }
 
+pub(crate) fn publish_protection(source: &Path, destination: &Path) -> io::Result<()> {
+    sync_upgrade_file(source)?;
+    let (from, to) = (wide(source), wide(destination));
+    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_WRITE_THROUGH) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    sync_upgrade_file(destination)
+}
+
+#[cfg(test)]
+pub(crate) fn with_protection_flush_failure<T>(action: impl FnOnce() -> T) -> T {
+    with_fault(Fault::FileFlush, action)
+}
+
+#[cfg(test)]
+pub(crate) fn with_import_ack_failure<T>(action: impl FnOnce() -> T) -> T {
+    managed_layout::with_restore_fault(managed_layout::RestorePoint::Acknowledged, action)
+}
+
 fn flush(file: &File) -> io::Result<()> {
     fault(Fault::FileFlush)?;
     file.sync_all()

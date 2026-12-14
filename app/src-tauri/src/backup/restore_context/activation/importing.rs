@@ -545,7 +545,7 @@ pub(crate) fn activate<'m, 's>(
         _session: work.session.take().unwrap(),
     })
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 pub(crate) fn activate_schema10<'m, 's>(
