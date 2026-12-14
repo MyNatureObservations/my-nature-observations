@@ -819,6 +819,8 @@ fn windows_protects_admitted_root_and_generation_before_import() {
         open_import::verify_database_version(&mut db, &AtomicBool::new(false), 14).unwrap();
     let backup = temp.path().join("source.mno-backup");
     crate::backup::create_backup(&db, &backup, crate::backup::BackupKind::Manual).unwrap();
+    db.close().unwrap();
+    let mut db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let archive = temp.path().join("source.mno-export");
     crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
     db.close().unwrap();
@@ -918,7 +920,8 @@ fn linux_import_reopens_the_previewed_journal_after_verified_recovery() {
     let temp = tempfile::tempdir().unwrap();
     let (_source, source_path) =
         crate::ebird_persistence::tests::stage4_fixture(&temp.path().join("source"));
-    let mut db = crate::database::open_existing(&source_path).unwrap();
+    let mut db =
+        Connection::open_with_flags(&source_path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let archive = temp.path().join("source.mno-export");
     crate::open_export::export(&mut db, &archive, &AtomicBool::new(false)).unwrap();
     db.close().unwrap();
