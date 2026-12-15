@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(in crate::backup) struct PrivateDir(PathBuf);
+pub(crate) struct PrivateDir(PathBuf);
 impl PrivateDir {
     pub fn new(parent: &Path) -> io::Result<Self> {
         for _ in 0..8 {
@@ -89,6 +89,11 @@ pub(in crate::backup) fn same_file(file: &File, path: &Path) -> io::Result<bool>
         Ok(windows::identity(file)? == windows::identity(&File::open(path)?)?)
     }
 }
+#[cfg(windows)]
+pub(in crate::backup) fn verify_private_file(path: &Path) -> io::Result<()> {
+    windows::verify_private(path, false)
+}
+
 #[cfg(windows)]
 mod windows;
 

@@ -49,7 +49,7 @@ fn every_recovery_combination_blocks_without_database_or_initialization() {
             "database_startup_blocked"
         );
         assert!(state.maintenance().is_err());
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", target_os = "linux")) {
             let session = state.recovery_session().unwrap();
             session.ensure_current().unwrap();
             assert_eq!(
@@ -58,12 +58,23 @@ fn every_recovery_combination_blocks_without_database_or_initialization() {
             );
             assert_eq!(session.maintenance_binding(), None);
             assert!(DirectoryLease::open_existing(dir.path()).is_err());
+            assert_eq!(
+                state.recovery_session().err().unwrap(),
+                "database_recovery_busy"
+            );
+            assert!(state.operation(None).is_err());
+            assert!(state.maintenance().is_err());
             drop(session);
+            state.recovery_session().unwrap().ensure_current().unwrap();
         } else {
             assert!(state.recovery_session().is_err());
         }
         assert!(DirectoryLease::open_existing(dir.path()).is_err());
         assert!(state.operation(None).is_err());
+        assert!(state.maintenance().is_err());
+        assert!(state.ready_database_path().is_err());
+        assert!(!database::expected_database_path(dir.path()).exists());
+        assert!(!dir.path().join(established::NAME).exists());
         drop(state);
         assert!(DirectoryLease::open_existing(dir.path()).is_ok());
     }
@@ -133,7 +144,7 @@ fn recovery_startup_preserves_existing_journal_and_prevents_second_directory_att
     assert!(!parent.path().join("other").exists());
     assert!(DirectoryLease::open_existing(&root).is_err());
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn runtime_session_borrows_existing_maintenance_and_never_unblocks_on_drop() {
     let dir = TempDir::new().unwrap();
@@ -166,7 +177,7 @@ fn runtime_session_borrows_existing_maintenance_and_never_unblocks_on_drop() {
     assert_eq!(state.operation(Some(2)).err().unwrap(), GENERATION_CONFLICT);
     assert_eq!(fs::read(path).unwrap(), before);
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn session_rejects_directory_and_lockfile_substitution() {
     for replacement in 0..3 {
@@ -271,7 +282,7 @@ fn blocked_startup_lock_survives_session_drop_and_is_released_after_process_cras
             .output()
             .unwrap()
     };
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
         drop(state.recovery_session().unwrap());
     }
     let output = probe();

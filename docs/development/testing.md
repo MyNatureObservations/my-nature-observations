@@ -2,8 +2,8 @@
 
 ## Tools and scope
 
-The initial CI baseline is Node.js **26.12.1**, Rust **1.99.1** with rustfmt,
-and the standard GitHub **macos-15** runner. Use these versions locally when
+The CI baseline is Node.js **26.12.1**, Rust **1.100.0** with rustfmt,
+and **macos-15** for the main quality job. Use these versions locally when
 comparing a failure with CI. Install Xcode Command Line Tools for macOS Rust/Tauri
 builds. The Node distribution supplies npm; CI logs all tool versions.
 
@@ -11,13 +11,47 @@ Use `npm ci` and Cargo's `--locked` flag to retain the committed dependency lock
 Run the commands below from a Git checkout. Tests use synthetic fixtures and
 temporary databases; no running MNO app or personal journal is required.
 
+## Verification strategy
+
+Follow the [risk-based development guide](MNO_Development_Production_Environments.md#risk-based-verification).
+Use automation for complex technical states, historical migration, data
+integrity, security and safety barriers, fault injection, recovery, native
+storage mechanisms and regression prevention. Avoid manufacturing artificial
+installed states when reliable automation already covers the relevant risk.
+
+Use installed packages for realistic workflows, installation and startup,
+visible warnings and confirmations, editing restrictions, normal shutdown,
+manual restart, subsequent edits and practical portability. Ubuntu is the
+primary practical Linux reference. Fedora adds distribution-specific
+verification. Both remain supported native Linux environments with equal
+quality and safety expectations and appropriate automation on each.
+
+Group work into coherent visits to minimize repetition and OS switches.
+Codex qualifies isolated synthetic profiles, verifies package and archive
+identity and prepares the evidence. The owner performs the required UI
+actions and records concrete observations, including the selected filename
+and how editing is blocked. Codex checks admission, protection and content
+before further editing, then verifies persistence after restart.
+
+Reuse synthetic environments, archives and prior results after identity
+and change-impact checks. Inspect databases only through stable offline
+copies after normal shutdown and exclusion of writers and sidecars. Keep
+independent producer references distinct from references derived from an
+archive. Compare logical records for portability and file identity and
+hashes for byte preservation. Label direct observations, previously accepted
+results and representative evidence separately. Preserve original FAIL and
+BLOCKED records, their resolution and the owner-approved rationale and
+remaining coverage for any intentional omissions.
+
 ## Documentation-only CI
 
 Pushes and pull requests that change only the explicitly allowed C11
 development record, development/production guide or this testing guide
-receive lightweight Git whitespace and UTF-8 checks. Existing check names
-report the documentation result. All other changes retain full application
-verification. Missing or uncertain comparison history selects full CI.
+receive lightweight Git whitespace and UTF-8 checks. Evaluate the entire
+PR change set even when only documentation changed in the last commit.
+Existing check names report the documentation result. All other changes
+retain full application verification. Missing or uncertain comparison
+history selects full CI.
 The classifier runs from the pre-change base, and changes to it or the workflow
 receive full verification.
 
@@ -62,7 +96,7 @@ The library suite covers production data paths, compatibility, backups, open
 exports/imports and Recovery, including temporary-database subprocess tests.
 The selected integration targets cover database crash/transaction safety and
 isolated descriptor-ownership and Recovery-handoff models. Some tests require
-macOS and `/private/tmp`; this initial CI job therefore runs on macOS only.
+macOS and `/private/tmp`. Use the platform-specific selections in CI.
 
 From the repository root, check uncommitted whitespace with:
 
@@ -92,24 +126,21 @@ must remain visible when reporting test coverage.
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` contains one job on `macos-15`. It runs on pull requests
-targeting `main`, pushes to `main`, and manual dispatch. Named steps run the checks
-above, cache npm/Cargo downloads and Rust build artifacts, and cancel superseded
-runs for the same workflow/ref. Only repository read permission is requested.
-There is no publishing, deployment, signing, or release build.
+`.github/workflows/ci.yml` runs on pull requests targeting `main`, pushes
+to `main` and manual dispatch. A feature-branch push alone does not trigger
+it. For PRs and main pushes, Classify CI changes selects the verification
+path. Full CI runs Tests and checks on macOS, Offline notices for the macOS
+arm64 package and Rust visibility on `ubuntu-24.04` and `windows-2022`.
+The separate Windows diagnostic and packaging scopes require manual dispatch.
 
 The whitespace step compares the PR with its base, or a main push with its
 previous commit; manual runs check the selected tip commit. It also checks that
 the commands have not modified tracked files.
 
-After review, the first authorized push/PR must produce a real green Actions
-run. Inspect the runner/tool versions, each named step, and that the expected
-frontend/library/integration targets ran without being silently skipped. Manual
-dispatch becomes available once the workflow exists on the default branch.
-A push to a feature branch alone does not trigger this workflow.
-
-Passing this job establishes macOS code-quality coverage, not Windows/Linux
-support or validated installation packages. Those checks belong to issue #11.
+Inspect the selected path and named job results when assessing coverage.
+Passing CI alone does not establish installed acceptance or public package
+readiness. See the [C11 Stage 4 record](MNO_C11_Windows_Release_Candidate.md#c11-stage-4)
+for an example of complementary evidence.
 
 ## Native development environment
 

@@ -18,7 +18,7 @@ enum Access<'a, 's> {
 impl<'a, 's> RecoverySession<'a, 's> {
     // Only DatabaseState/Maintenance factories may choose the trusted owner.
     pub(super) fn startup(state: &'s DatabaseState) -> Result<Self, String> {
-        if !cfg!(target_os = "macos") {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
             return Err("database_recovery_unsupported".into());
         }
         state.lease()?;
@@ -29,7 +29,7 @@ impl<'a, 's> RecoverySession<'a, 's> {
         })
     }
     pub(super) fn running(maintenance: &'a Maintenance<'s>) -> Result<Self, String> {
-        if !cfg!(target_os = "macos") {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
             return Err("database_recovery_unsupported".into());
         }
         maintenance.state.lease()?;
@@ -189,7 +189,7 @@ impl DetachedSession<'_> {
             && self.slot() == std::ptr::from_ref(&maintenance.state.session_active).cast()
     }
     pub(crate) fn check_running(&self, m: &Maintenance<'_>) -> Result<(), String> {
-        if !cfg!(target_os = "macos") {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
             return Err("database_recovery_unsupported".into());
         }
         if !self.matches_running(m)
@@ -233,7 +233,7 @@ impl DetachedSession<'_> {
         state: &DatabaseState,
         generation: u32,
     ) -> Result<(), String> {
-        if !cfg!(target_os = "macos") {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
             return Err("database_recovery_unsupported".into());
         }
         if !self.matches_startup_target(state) || self.generation != generation {

@@ -59,7 +59,7 @@ pub(crate) struct Selection {
     #[cfg(windows)]
     preserves_previous: bool,
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn validate_selection(state: &DatabaseState, path: PathBuf) -> Result<Choice, Error> {
     let permit = state.operation(None).map_err(|_| Error::Busy)?;
     let active = state.ready_database_path().map_err(|_| Error::Busy)?;
@@ -73,7 +73,9 @@ fn validate_selection(state: &DatabaseState, path: PathBuf) -> Result<Choice, Er
         .map_err(|_| Error::Failed)?;
     active.close().map_err(|_| Error::Failed)?;
     let generation = permit.snapshot(()).generation;
-    let manifest = crate::backup::verify_backup(&path).map_err(|_| Error::InvalidBackup)?;
+    let (candidate, hash) = crate::backup::restore::prepare_unix_snapshot(&path, None)
+        .map_err(|_| Error::InvalidBackup)?;
+    let manifest = candidate.manifest();
     if !matches!(active_version, 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13)
         || !matches!(
             (manifest.format_version, manifest.database_schema_version),
@@ -91,8 +93,7 @@ fn validate_selection(state: &DatabaseState, path: PathBuf) -> Result<Choice, Er
     {
         return Err(Error::InvalidBackup);
     }
-    let hash = crate::backup::restore_context::activation::validate_archive(&path)
-        .map_err(|_| Error::InvalidBackup)?;
+    candidate.close_selection();
     Ok(Choice {
         token: uuid::Uuid::new_v4().to_string(),
         path,
@@ -100,23 +101,22 @@ fn validate_selection(state: &DatabaseState, path: PathBuf) -> Result<Choice, Er
         generation,
     })
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn activate_selection(state: &DatabaseState, choice: Choice) -> Result<(), Error> {
     let maintenance = state.maintenance().map_err(|_| Error::Busy)?;
     if maintenance.generation() != choice.generation {
         return Err(Error::Changed);
     }
-    if crate::backup::restore_context::activation::validate_archive(&choice.path)
-        .map_err(|_| Error::InvalidBackup)?
-        != choice.hash
-    {
-        return Err(Error::Changed);
-    }
-    // activate revalidates the complete archive before any activation writes.
-    // Its RecoverySession latches the process closed; there is no running disarm.
-    let activated = crate::backup::restore_context::activation::activate(
+    let (candidate, _) =
+        crate::backup::restore::prepare_unix_snapshot(&choice.path, Some(&choice.hash)).map_err(
+            |error| match error {
+                crate::backup::restore::PrepareError::CandidateChanged => Error::Changed,
+                _ => Error::InvalidBackup,
+            },
+        )?;
+    let activated = crate::backup::restore_context::activation::activate_approved(
         &maintenance,
-        &choice.path,
+        candidate,
         std::sync::Arc::new(AtomicBool::new(false)),
     )
     .map_err(|_| Error::Failed)?;
@@ -153,18 +153,18 @@ fn activate_selection(state: &DatabaseState, choice: Choice) -> Result<(), Error
 
 #[tauri::command]
 pub(crate) fn restore_available() -> bool {
-    cfg!(any(target_os = "macos", windows))
+    cfg!(any(target_os = "macos", target_os = "linux", windows))
 }
 
 fn require_restore_available() -> Result<(), Error> {
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     if !restore_available() {
         return Err(Error::Unsupported);
     }
     Ok(())
 }
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn pick_backup(
     app: &tauri::AppHandle,
     window: &tauri::WebviewWindow,
@@ -289,7 +289,7 @@ pub(crate) async fn choose_restore_backup(
         let shared = app.state::<RestoreState>();
         let _busy = shared.reserve()?;
         *shared.selected.lock().map_err(|_| Error::Failed)? = None;
-        #[cfg(any(target_os = "macos", windows))]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         {
             #[cfg(windows)]
             app.state::<DatabaseState>()
@@ -307,7 +307,7 @@ pub(crate) async fn choose_restore_backup(
             *shared.selected.lock().map_err(|_| Error::Failed)? = Some(choice);
             Ok(Some(result))
         }
-        #[cfg(not(any(target_os = "macos", windows)))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = (window, dialog_title);
             Err(Error::Unsupported)
@@ -334,7 +334,7 @@ pub(crate) async fn restore_selected_backup(
         if choice.token != token {
             return Err(Error::Changed);
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let result = activate_selection(&app.state::<DatabaseState>(), choice);
         #[cfg(windows)]
         let result = {
@@ -347,7 +347,7 @@ pub(crate) async fn restore_selected_backup(
                 }
             })
         };
-        #[cfg(not(any(target_os = "macos", windows)))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         let result = Err(Error::Unsupported);
         #[cfg(windows)]
         drop(_busy);
@@ -415,14 +415,14 @@ fn request_quit(
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
 
-#[cfg(all(test, any(target_os = "macos", windows)))]
+#[cfg(all(test, any(target_os = "macos", target_os = "linux", windows)))]
 #[test]
 fn ordinary_restore_is_available_on_supported_platforms() {
     assert!(restore_available());
     assert_eq!(require_restore_available(), Ok(()));
 }
 
-#[cfg(all(test, not(any(target_os = "macos", windows))))]
+#[cfg(all(test, not(any(target_os = "macos", target_os = "linux", windows))))]
 #[test]
 fn ordinary_restore_is_unavailable_on_unsupported_platforms() {
     assert!(!restore_available());
@@ -578,4 +578,102 @@ fn blocked_windows_confirmation_consumes_token_and_rejects_changed_archive() {
     let mut quit = false;
     request_quit(&blocked, &shared, || quit = true).unwrap();
     assert!(quit);
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod unix_tests;
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn linux_restore_failure_boundaries_and_first_ready_migration() {
+    use crate::backup::restore_context::bird_upgrade::fixture;
+    use crate::backup::{BackupKind, create_backup, restore_context::activation};
+    use activation::startup::{self, Action};
+    use std::fs;
+    let temp = tempfile::tempdir().unwrap();
+    let (schema4, _, incoming) = fixture::fixture(temp.path());
+    let captured = crate::database::open_existing(&schema4).unwrap();
+    let archive = temp.path().join("old.mno-backup");
+    let manifest = create_backup(&captured, &archive, BackupKind::Manual).unwrap();
+    assert_eq!(
+        (manifest.format_version, manifest.database_schema_version),
+        (5, 4)
+    );
+    captured.close().unwrap();
+
+    for (point, action) in [
+        ("before-input", None),
+        ("protection-durable", None),
+        ("before-replace", Some(Action::Continue)),
+        ("after-replace", Some(Action::FinishNew)),
+        ("sync-active-directory", Some(Action::FinishNew)),
+    ] {
+        let journal = temp.path().join(point);
+        let state = DatabaseState::default();
+        let active = state.initialize_startup(&journal).unwrap();
+        let previous = activation::journal_proof(&active).unwrap();
+        assert_eq!(previous.entry_count, 0);
+        let choice = validate_selection(&state, archive.clone()).unwrap();
+        let result = activation::with_linux_failure(point, || activate_selection(&state, choice));
+        assert_eq!(result, Err(Error::Failed), "{point}");
+        if point != "before-input" {
+            assert!(state.operation(None).is_err());
+        }
+        drop(state);
+        let reopened = DatabaseState::default();
+        let result = reopened.initialize_startup(&journal);
+        let marker = journal.join("recovery/activation-v1.json");
+        if let Some(action) = action {
+            assert!(result.is_err(), "{point}");
+            assert!(reopened.operation(None).is_err());
+            assert!(reopened.ready_database_path().is_err());
+            let record = fs::read(&marker).unwrap();
+            let view = startup::status(&reopened).unwrap();
+            assert_eq!(view.operation, startup::Operation::Restore);
+            if action == Action::Continue {
+                assert_eq!(view.phase, startup::Phase::BeforeReplacement);
+                assert!(view.actions.contains(&Action::KeepPrevious));
+                assert_eq!(activation::journal_proof(&active).unwrap(), previous);
+            } else {
+                assert_eq!(view.phase, startup::Phase::NewInstalled);
+            }
+            assert!(view.actions.contains(&action));
+            startup::run(&reopened, action).unwrap();
+            assert!(!marker.exists());
+            let audit = fs::read_dir(journal.join("backups/activations"))
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            assert_eq!(fs::read(audit.join("activation-v1.json")).unwrap(), record);
+        } else {
+            result.unwrap();
+            assert!(!marker.exists());
+            assert_eq!(activation::journal_proof(&active).unwrap(), previous);
+        }
+        if point != "before-input" {
+            activation::assert_protected_journal(&journal, &previous);
+        }
+        let ready = reopened.ready_database_path().unwrap();
+        assert_eq!(ready, active);
+        let mut db = crate::database::open_existing(&ready).unwrap();
+        let schema: u32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(schema, 13);
+        if action.is_some() {
+            let tx = db.transaction().unwrap();
+            assert_eq!(
+                crate::storage_content::verified_snapshot_v5(&tx, &AtomicBool::new(false)).unwrap(),
+                incoming
+            );
+            let copies = fs::read_dir(journal.join("backups/bird-schema-upgrade")).unwrap();
+            assert!(copies.map(Result::unwrap).any(|entry| {
+                let path = entry.path().join("schema4.sqlite");
+                path.is_file()
+                    && activation::journal_proof(&path).unwrap().sha256 == incoming.sha256
+            }));
+        }
+    }
 }

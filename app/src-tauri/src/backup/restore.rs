@@ -14,7 +14,7 @@ mod document;
 pub(crate) fn document_is_editable(json: &str) -> bool {
     document::validate(json).is_ok()
 }
-pub(super) mod private;
+pub(crate) mod private;
 
 const OVERHEAD_LIMIT: u64 = 1024 * 1024;
 const DISK_RESERVE: u64 = 16 * 1024 * 1024;
@@ -229,6 +229,13 @@ impl PreparedRestore {
             }
         }
     }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(crate) fn close_selection(self) {
+        if self.try_close().is_err() {
+            std::process::abort();
+        }
+    }
+
     pub(in crate::backup) fn try_close(
         mut self,
     ) -> std::result::Result<ClosedPreparedRestore, PreparedCloseFailure> {
@@ -347,6 +354,43 @@ pub(in crate::backup) fn prepare_open_file(
         fs2::available_space(p)
     })
 }
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) fn prepare_unix_snapshot(
+    path: &Path,
+    expected: Option<&str>,
+) -> Result<(PreparedRestore, String)> {
+    use std::{io::Seek, os::unix::fs::OpenOptionsExt};
+    let mut source = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .map_err(io_error)?;
+    let metadata = source.metadata().map_err(io_error)?;
+    if !metadata.is_file() {
+        return Err(PrepareError::DamagedArchive);
+    }
+    let scratch = std::env::temp_dir();
+    let available = fs2::available_space(&scratch).map_err(io_error)?;
+    if metadata.len() > available.saturating_sub(DISK_RESERVE) {
+        return Err(PrepareError::ResourceLimit);
+    }
+    let mut snapshot = tempfile::tempfile_in(scratch).map_err(io_error)?;
+    if io::copy(&mut (&mut source).take(metadata.len()), &mut snapshot).map_err(io_error)?
+        != metadata.len()
+    {
+        return Err(PrepareError::CandidateChanged);
+    }
+    let hash = handle_digest(&snapshot).map_err(io_error)?;
+    if expected.is_some_and(|expected| expected != hash)
+        || handle_digest(&source).map_err(io_error)? != hash
+    {
+        return Err(PrepareError::CandidateChanged);
+    }
+    snapshot.rewind().map_err(io_error)?;
+    let prepared = prepare_open_file(snapshot, Arc::new(AtomicBool::new(false)))?;
+    Ok((prepared, hash))
+}
+
 fn extract_archive_in(
     file: File,
     parent: &Path,

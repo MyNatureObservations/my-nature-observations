@@ -17,9 +17,6 @@
   let importedPlaceCount = $state(0);
   let existingSettingCount = $state(0);
   let importedSettingCount = $state(0);
-  function hasExistingData() {
-    return existingEntryCount > 0 || existingPlaceCount > 0 || existingSettingCount > 0;
-  }
   let formatVersion = $state(0);
   let error = $state("");
   let notice = $state("");
@@ -137,28 +134,21 @@
   {#if phase !== "writing" && phase !== "blocked"}
     <a class="back-link" href="/">← {m.restore_back_to_home({}, { locale: language.current })}</a>
   {/if}
-  <h1>{phase === "confirmed" && hasExistingData() ? m.import_replace_title({}, { locale: language.current }) : m.import_open({}, { locale: language.current })}</h1>
+  <h1>{phase === "confirmed" ? m.import_replace_title({}, { locale: language.current }) : m.import_open({}, { locale: language.current })}</h1>
   {#if available === false}
     <p>{m.import_unavailable({}, { locale: language.current })}</p>
   {:else if available}
-    {#if phase !== "confirmed" || !hasExistingData()}
+    {#if phase !== "confirmed"}
       <p>{m.import_intro({}, { locale: language.current })}</p>
     {/if}
     {#if phase === "confirmed"}
-      {#if hasExistingData()}
-        <p role="status">{m.import_replace_valid({}, { locale: language.current })}</p>
-        <p>{m.import_current_count({ count: existingEntryCount }, { locale: language.current })}<br />{m.import_incoming_count({ count: entryCount }, { locale: language.current })}</p>
-        {#if existingPlaceCount > 0 || importedPlaceCount > 0}<p>{m.import_current_places({ count: existingPlaceCount }, { locale: language.current })}<br />{m.import_incoming_places({ count: importedPlaceCount }, { locale: language.current })}</p>{/if}
-        <p>{m.import_replace_confirm({}, { locale: language.current })}</p>
-        {#if existingPlaceCount > 0}<p>{m.import_replace_places({}, { locale: language.current })}</p>{/if}
-        <p>{formatVersion >= 3 ? m.import_replace_startup_v3({}, { locale: language.current }) : m.import_replace_startup({}, { locale: language.current })}</p>
-      {:else}
-        <p role="status">{m.import_preview({ count: entryCount }, { locale: language.current })}</p>
-        {#if importedPlaceCount > 0}<p>{m.import_incoming_places({ count: importedPlaceCount }, { locale: language.current })}</p>{/if}
-        {#if importedSettingCount > 0}<p>{m.import_replace_valid({}, { locale: language.current })}</p>{/if}
-        <p>{m.import_confirm({}, { locale: language.current })}</p>
-      {/if}
-      <button onclick={activate}>{hasExistingData() ? (formatVersion >= 3 ? m.import_replace_button_v3({}, { locale: language.current }) : m.import_replace_button({}, { locale: language.current })) : m.import_confirm_button({}, { locale: language.current })}</button>
+      <p role="status">{m.import_replace_valid({}, { locale: language.current })}</p>
+      <p>{m.import_current_count({ count: existingEntryCount }, { locale: language.current })}<br />{m.import_incoming_count({ count: entryCount }, { locale: language.current })}</p>
+      {#if existingPlaceCount > 0 || importedPlaceCount > 0}<p>{m.import_current_places({ count: existingPlaceCount }, { locale: language.current })}<br />{m.import_incoming_places({ count: importedPlaceCount }, { locale: language.current })}</p>{/if}
+      <p>{m.import_replace_confirm({}, { locale: language.current })}</p>
+      {#if existingPlaceCount > 0}<p>{m.import_replace_places({}, { locale: language.current })}</p>{/if}
+      <p>{formatVersion >= 3 ? m.import_replace_startup_v3({}, { locale: language.current }) : m.import_replace_startup({}, { locale: language.current })}</p>
+      <button onclick={activate}>{m.import_replace_button_v3({}, { locale: language.current })}</button>
       <button onclick={cancel}>{m.restore_cancel({}, { locale: language.current })}</button>
     {:else if phase === "checking" || phase === "cancelling" || phase === "writing"}
       <p role="status">{phase === "checking" ? m.import_checking({}, { locale: language.current }) : phase === "cancelling" ? m.import_cancelling({}, { locale: language.current }) : m.import_working({}, { locale: language.current })}</p>

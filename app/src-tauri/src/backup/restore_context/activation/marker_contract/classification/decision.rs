@@ -118,7 +118,7 @@ fn validate<'a>(
     }
     Ok(ValidatedDecision(decision))
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 mod publication;

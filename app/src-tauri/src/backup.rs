@@ -62,6 +62,52 @@ pub(crate) fn create_backup(
     create_with_timeout(source, destination, kind, Duration::from_secs(30))
 }
 
+#[cfg(windows)]
+pub(crate) fn protect_windows_import(
+    root: &Path,
+    operation: uuid::Uuid,
+    source: &Connection,
+    expected: &crate::open_import::ContentProof,
+) -> BackupResult<()> {
+    use crate::startup::established::windows::{pin_upgrade_directory, publish_protection};
+    use std::sync::atomic::AtomicBool;
+
+    let root_pin = pin_upgrade_directory(root)?;
+    let backups = root.join("backups");
+    restore::private::ensure_directory(&backups)?;
+    let backups_pin = pin_upgrade_directory(&backups)?;
+    let protection = backups.join("pre-restore");
+    restore::private::ensure_directory(&protection)?;
+    let protection_pin = pin_upgrade_directory(&protection)?;
+    let staging = restore::private::PrivateDir::new(&protection)?;
+    let archive = staging.path().join("previous.mno-backup");
+    let manifest = create_backup(source, &archive, BackupKind::Manual)?;
+    if (manifest.format_version, manifest.database_schema_version) != (14, 13) {
+        return Err("Unexpected protection format".into());
+    }
+    let prepared =
+        restore::prepare_candidate(&archive, std::sync::Arc::new(AtomicBool::new(false)))?;
+    let proof =
+        crate::storage_content::verified_snapshot_v14(prepared.source()?, &AtomicBool::new(false))
+            .map_err(|_| "Could not verify protected journal content")?;
+    if proof.sha256 != expected.sha256 || proof.entry_count != expected.entry_count {
+        return Err("Protective backup differs from the admitted journal".into());
+    }
+    if prepared.try_close().is_err() {
+        return Err("Protective candidate did not close".into());
+    }
+    restore::private::verify_private_file(&archive)?;
+    let expected_archive = digest_file(&archive)?;
+    let destination = protection.join(format!("pre-import-{operation}.mno-backup"));
+    publish_protection(&archive, &destination)?;
+    protection_pin.sync_all()?;
+    backups_pin.sync_all()?;
+    root_pin.sync_all()?;
+    restore::private::verify_private_file(&destination)?;
+    restore::prepare_windows_backup(&destination, Some(&expected_archive))?;
+    Ok(())
+}
+
 fn create_with_timeout(
     source: &Connection,
     destination: &Path,

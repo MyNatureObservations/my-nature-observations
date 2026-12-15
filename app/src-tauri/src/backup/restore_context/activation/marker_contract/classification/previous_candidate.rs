@@ -251,5 +251,5 @@ fn build_with(
         cause,
     })
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;

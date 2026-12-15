@@ -15,7 +15,7 @@ fn flag() -> Arc<AtomicBool> {
 }
 fn point(name: &str) -> Outcome<()> {
     activation::point(name)?;
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     tests::checkpoint(name)?;
     Ok(())
 }
@@ -263,7 +263,7 @@ pub(in crate::backup::restore_context::activation) fn complete_v2<'a, 's>(
     point("v2-before-handoff")?;
     Ok(session)
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 // Read-only availability for the existing action command. Never a swap proof.

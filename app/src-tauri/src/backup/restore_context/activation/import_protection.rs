@@ -10,12 +10,12 @@ use std::{cell::RefCell, marker::PhantomData, time::Duration};
 
 // Observe the actual native open path used by both archive and classifier
 // verification. Production uses the same native open without recording.
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 thread_local! {
     static SQLITE_OPEN_ATTEMPTS: RefCell<Option<Vec<PathBuf>>> = const { RefCell::new(None) };
 }
 pub(super) fn open_readonly(path: &Path) -> rusqlite::Result<Connection> {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     SQLITE_OPEN_ATTEMPTS.with(|slot| {
         if let Some(attempts) = slot.borrow_mut().as_mut() {
             attempts.push(path.to_owned());
@@ -26,7 +26,7 @@ pub(super) fn open_readonly(path: &Path) -> rusqlite::Result<Connection> {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
     )
 }
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(super) fn observe_sqlite_opens<T>(run: impl FnOnce() -> T) -> (T, Vec<PathBuf>) {
     struct Restore(Option<Vec<PathBuf>>);
     impl Drop for Restore {
@@ -270,7 +270,7 @@ fn create_owned<'m, 's>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 // Shared preservation evidence for preparation and the isolated v2 classifier. None of these

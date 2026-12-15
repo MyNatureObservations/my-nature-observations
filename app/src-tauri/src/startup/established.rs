@@ -175,7 +175,7 @@ impl RetainedMarker {
     }
 
     pub(crate) fn open_at(directory: &File) -> Result<Self, String> {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         {
             use std::os::fd::{AsRawFd, FromRawFd};
             // Fixed single-component name, retained directory, no symlink following.
@@ -196,14 +196,14 @@ impl RetainedMarker {
             marker.check(directory)?;
             Ok(marker)
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
             let _ = directory;
             Err("database_recovery_unsupported".into())
         }
     }
     pub(crate) fn check(&self, directory: &File) -> Result<(), String> {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         {
             use std::os::{
                 fd::AsRawFd,
@@ -254,7 +254,7 @@ impl RetainedMarker {
             }
             named()
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
             let _ = directory;
             Err("database_recovery_unsupported".into())
@@ -265,6 +265,45 @@ impl RetainedMarker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn retained_marker_requires_the_same_single_link_and_exact_content() {
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let directory = File::open(root.path()).unwrap();
+        let path = root.path().join(NAME);
+        assert!(RetainedMarker::open_at(&directory).is_err());
+        fs::write(&path, CONTENT).unwrap();
+        let retained = RetainedMarker::open_at(&directory).unwrap();
+        retained.check(&directory).unwrap();
+        fs::write(other.path().join(NAME), CONTENT).unwrap();
+        assert!(retained.check(&File::open(other.path()).unwrap()).is_err());
+
+        fs::write(&path, [CONTENT, b"x"].concat()).unwrap();
+        assert!(retained.check(&directory).is_err());
+        assert!(RetainedMarker::open_at(&directory).is_err());
+        fs::write(&path, CONTENT).unwrap();
+        let alias = root.path().join("alias");
+        fs::hard_link(&path, &alias).unwrap();
+        assert!(retained.check(&directory).is_err());
+        assert!(RetainedMarker::open_at(&directory).is_err());
+        fs::remove_file(alias).unwrap();
+        retained.check(&directory).unwrap();
+
+        let original = root.path().join("original");
+        fs::rename(&path, &original).unwrap();
+        assert!(retained.check(&directory).is_err());
+        fs::write(&path, CONTENT).unwrap();
+        assert!(retained.check(&directory).is_err());
+        fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(original, &path).unwrap();
+        assert!(retained.check(&directory).is_err());
+        assert!(RetainedMarker::open_at(&directory).is_err());
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(RetainedMarker::open_at(&directory).is_err());
+    }
+
     #[test]
     fn unreadable_marker_is_an_error_not_absence() {
         let dir = tempfile::TempDir::new().unwrap();

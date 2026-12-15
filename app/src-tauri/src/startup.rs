@@ -274,6 +274,13 @@ pub(crate) struct StartupReady {
 }
 impl StartupReady {
     #[cfg(windows)]
+    pub(crate) fn windows_import_source(&self) -> Result<(PathBuf, PathBuf), String> {
+        self.ensure_current()?;
+        let lease = self.lease()?;
+        sidecars::check(&self.path, &mut |path| fs::symlink_metadata(path))?;
+        Ok((lease.root.clone(), self.path.clone()))
+    }
+    #[cfg(windows)]
     pub(crate) fn publish_windows_restore(
         &self,
         candidate: &crate::backup::restore::WindowsCandidate,
@@ -742,6 +749,29 @@ pub(crate) mod migration_probe {
 
 #[cfg(all(test, windows))]
 mod windows_tests;
+
+#[cfg(all(test, windows))]
+pub(crate) fn test_file_identity(path: &Path) -> (u64, u64) {
+    identity(&File::open(path).unwrap()).unwrap()
+}
+
+#[cfg(all(test, windows))]
+pub(crate) fn test_selection_path(root: &Path, pending: bool) -> PathBuf {
+    use generation_selection::{Phase, Record};
+    let bytes = fs::read(root.join("generation-selection.json")).unwrap();
+    let record = Record::decode(&bytes).unwrap();
+    assert_eq!(
+        record.phase,
+        if pending {
+            Phase::Pending
+        } else {
+            Phase::Admitted
+        }
+    );
+    root.join("generations")
+        .join(record.generation)
+        .join("journal.sqlite")
+}
 
 #[cfg(any(test, windows))]
 mod generation_selection;
