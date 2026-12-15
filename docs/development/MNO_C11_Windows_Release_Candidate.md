@@ -2115,15 +2115,15 @@ environments under the agreed support policy.
    define the cleanup boundaries.
 4. **Stage 4 — Restore and Open Import.** Assess existing behavior and
    implement the concrete remaining gaps within the previously agreed scope.
-5. **Formal C11 closure.**
-6. **Feature freeze and public-release preparation.**
+5. **Formal C11 closure.** COMPLETE / PASS, 15 December 2026, recorded below.
+6. **Separate public-release preparation.** Owner-approved transition is recorded below. This is planning direction, not authorization to begin implementation.
 7. **Next public MNO release.** Include completed C11 functionality through
    Stage 4. The public version, release date and final supported-environment
    matrix remain undecided.
 8. **Resume ordinary product development.**
 
-Step 208 closed Stage 3 only. C11 closure and public-release authorization
-remain separate.
+Step 208 closed Stage 3 only. Subsequent owner approval formally closed C11
+after Stage 4. Public-release authorization remains separate.
 
 #### Step 209D — Post-Stage 3 cleanup and CI closure (COMPLETE / PASS)
 
@@ -2169,8 +2169,85 @@ No material safety blocker remains in that scope.
 documentation. Integrated Stage 4 closure requires successful applicable
 checks and integration of the implementation and documentation into `main`.
 The combined PR requires [full CI](testing.md#documentation-only-ci).
-This decision leaves formal C11 closure and public release authorization
-separate.
+The owner confirmed successful applicable PR and main CI. Formal C11 closure
+and public release authorization remain separate decisions.
+
+## Formal C11 closure — COMPLETE / PASS
+
+**15 December 2026 — Owner-approved closure.** The owner accepted Step 216
+with its reported limitations and formally accepted the complete C11
+initiative as **COMPLETE / PASS within its documented and owner-approved
+scope**. All four implementation stages are accepted. No further
+implementation or technical verification is required to close C11. Stage 1
+Windows upgrade, Stage 2 shared schema and upgrade (including Step 199B),
+Stage 3 Birds and eBird (formally closed in Step 208), and Stage 4 Backup
+Restore and Open Import are accepted. This closure references their existing
+implementation, automated verification, practical acceptance and closure
+records rather than replacing them.
+
+C11 began with Windows-focused upgrade, data preservation, installation and
+build/localization objectives. Owner-approved scope expanded it to shared
+cross-platform schema, Birds/eBird, portable photo metadata and Backup Restore
+and Open Import. Implementation, automated verification, installed practical
+acceptance and formal owner approval are distinct evidence categories. This
+formal closure records owner approval within the accepted scope; it does not
+claim every possible platform/archive combination or power-loss scenario was
+tested.
+
+Step 216 is accepted as a completed assessment assignment with its original
+status **PARTIAL**. The owner accepts its limitations: live remote verification
+was unavailable because of DNS resolution failure; remote main freshness and
+live CI were not independently reverified during that assessment; some private
+historical evidence artifacts were unavailable in the checkout; and the
+delivered report text omitted its absolute report path and SHA-256 checksum.
+The local baseline matched the accepted Stage 4 integration, and the owner had
+confirmed successful PR and main CI. Step 216's status is not retroactively
+changed.
+
+Previously accepted limitations and verification boundaries remain in force.
+Ubuntu I1 remains unresolved, accepted as non-blocking and subject to
+monitoring. Windows W03 was not run under its accepted conditional procedure.
+Practical Stage 3 acceptance did not cover local eBird additions. Physical
+power-loss durability was not demonstrated, and exhaustive archive/platform
+combinations were not required. Accepted Stage 4 evidence reuse and practical
+verification boundaries remain valid. External original photographs remain
+untouched, and original photo path metadata is preserved independently of
+local accessibility. Accepted work is not reopened without new material
+evidence.
+
+Internal acceptance of MNO 0.4.0 does not authorize or establish public
+distribution readiness. Outstanding public-release requirements and deferred
+improvements transfer to subsequent release preparation or later development.
+The owner approved transition to a separate release-preparation phase with
+this planning structure:
+
+1. **Release preparation — Part 1, scope and distribution strategy.** Decide
+   public scope, supported operating systems and architectures, signing and
+   notarization strategy, distribution channels and installation trust, costs
+   and sustainable maintenance, published upgrade baselines, and public
+   acceptance criteria.
+2. **Release preparation — Part 2, stabilization and user experience.** Plan
+   clearer selected Backup/Open Export identification, Swedish singular/plural
+   correction, release build configuration and artifact hygiene, embedded
+   build paths and debug information, proportionate warning triage, and user
+   documentation.
+3. **Release preparation — Part 3, Release Candidate and acceptance.** Plan
+   final native packages, representative published-version upgrades, clean
+   installation/startup, relevant uninstall and data-retention behavior,
+   distribution integrity/trust verification, impact-based reuse of accepted
+   C11 evidence, and final owner acceptance.
+4. **Public release.** Requires separate explicit owner authorization.
+
+This planning direction is not a detailed implementation roadmap or authority
+to begin release work. Public version, date, exact scope, supported OS versions
+and architectures, signing services/budget, distribution channels, detailed
+assignments and feature-freeze boundary remain undecided for owner-led
+discussion. Existing outstanding items remain recorded under Deferred
+improvements and public release, Stage 2 limitations, Stage 3 acceptance
+boundaries, and `docs/development/testing.md` (including the historical
+`managed_target_probe` consideration). Additional package formats and update
+infrastructure remain possible later improvements. Do not duplicate those
+backlogs or treat this closure as public release authorization.
 
 ### Replacement and recovery
 
