@@ -1,5 +1,99 @@
 # Development and Production environments (release-readiness A1)
 
+## MNO 1.0.0 release preparation
+
+The owner-approved stable target is MNO 1.0.0. Feature freeze has applied
+since 15 December 2026. Official reference environments are macOS 27.2.1
+Apple Silicon arm64 (DMG), Windows 11 26H2 build 26300.9974 x64 (NSIS),
+Ubuntu 26.04.1 LTS amd64 (DEB), and Fedora 45 x86_64 (RPM). GitHub Releases
+is the sole official channel. The budget is zero. Retain ad hoc macOS signing,
+unsigned Windows packages and existing Linux packaging. Publish SHA-256
+checksums and document platform security warnings without recommending global
+security bypasses.
+
+### Shared source and production build discipline
+
+Build each native package from one reviewed source revision. Before starting,
+record `git rev-parse HEAD`, verify `git status --short`, check application
+version metadata is 1.0.0, and record toolchain versions. Use the existing
+native environments, Production identity/configuration and commands below.
+Do not use DEV overlays, debug package modes or test-specific Windows config.
+The commands are established Tauri packaging patterns; they have not been
+executed for 1.0.0. No automatic release pipeline is introduced here.
+
+On macOS arm64, from `app/`:
+
+```sh
+npm ci
+npm run i18n:compile
+CARGO_TARGET_DIR="$PWD/src-tauri/target" APPLE_SIGNING_IDENTITY="-" npm run tauri build -- --target aarch64-apple-darwin --bundles app,dmg
+```
+
+On Windows x64, from `app/` in PowerShell:
+
+```powershell
+npm ci
+npm run i18n:compile
+npm.cmd run tauri build -- --target x86_64-pc-windows-msvc --bundles nsis
+```
+
+On Ubuntu amd64, from `app/`:
+
+```sh
+npm ci
+npm run i18n:compile
+npm run tauri build -- --bundles deb
+```
+
+On Fedora x86_64, from `app/`:
+
+```sh
+npm ci
+npm run i18n:compile
+npm run tauri build -- --bundles rpm
+```
+
+Proposed output directories follow Tauri's native bundle layout: macOS
+`src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/`, Windows
+`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`, and Linux
+`src-tauri/target/release/bundle/deb/` or `rpm/`. Proposed artifact names are
+`My Nature Observations_1.0.0_aarch64.dmg`,
+`My-Nature-Observations-1.0.0-windows-x64-setup.exe`,
+`My-Nature-Observations-1.0.0-ubuntu26.04-amd64.deb`, and
+`My-Nature-Observations-1.0.0-fedora45-x86_64.rpm`. These names and exact
+output paths require confirmation from actual Step 221 outputs before release.
+
+After finalizing each artifact, compute SHA-256 using `shasum -a 256 FILE`
+on macOS, `Get-FileHash FILE -Algorithm SHA256` in Windows PowerShell, and
+`sha256sum FILE` on Ubuntu/Fedora. Record source SHA, target, toolchain,
+command/result and checksum together. Keep the four builds tied to the same
+reviewed commit. Do not alter app identity or data directories.
+
+### Accepted release preparation evidence
+
+Steps 218 and 219 are accepted assessments with their reported limitations.
+Step 220A set application metadata to 1.0.0 without dependency changes.
+Step 220B mapped public source tags and concluded accepted C11 migration
+evidence covers the substantive protected schema upgrade; historical package
+contents were not individually verified and not every preview was tested as
+a separate upgrade. On 15 December 2026 the owner accepted C11 evidence as
+satisfying issue #6's substantive purpose and issue #6 was closed. Issue #7
+was closed against accepted Stage 4 Linux Restore/Open Import evidence. These
+closures do not change the C11 records or their limitations. Archive
+identification UX remains deferred after 1.0.0 in issue #4. The Swedish
+singular rendering already used the correct localization key and passed the
+Step 219 focused validation.
+
+Public preview tags share the source-level application identifier
+`org.mynatureobservations.app`. Exact historical database schema and installed
+data paths were not independently established for every old package. Reuse
+accepted migration evidence and do not claim each historical package was
+individually upgrade-tested.
+
+The remaining gate is Step 221 Release Candidate package builds and
+proportionate acceptance. Public publication requires a separate explicit
+owner decision. No version release date is selected here.
+
 > Historical context: earlier issue/PR numbers, commit IDs and CI links in this
 > document refer to the private pre-publication archive, not this repository.
 > They may be inaccessible to public readers. Technical content and recorded test
