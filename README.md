@@ -1,112 +1,119 @@
 # My Nature Observations
 
-**Your nature. Your observations. Your way.**
+**A quiet place for the moments you find outdoors.**
 
-My Nature Observations (MNO) is a free, open-source, local-first nature journal.
-Keep your stories, observations and photographs on your own computer, with offline access.
+My Nature Observations (MNO) is a personal nature journal. Write about places and days outside, keep photographs and weather with your notes, and record birds you have seen. It is designed to feel calm and personal, without social feeds, public profiles or popularity scores.
 
-## Vision
+MNO is free and open-source software under the MIT License. Your journal is stored locally on your computer, and you remain in control of your information.
 
-A calm, personal space to document nature experiences, revisit memories and explore observations over time.
+## Officially supported reference environments
 
-**The interface whispers. Your story speaks.**
+The official downloads are published through [GitHub Releases](https://github.com/MyNatureObservations/my-nature-observations/releases). MNO 1.0.0 supports these verified reference environments:
 
-## Project status
+| Platform | Reference environment | Architecture | Package |
+|---|---|---|---|
+| macOS | 27.2.1 | Apple Silicon arm64 | DMG |
+| Windows | Windows 11 26H2, build 26300.9974 | x64 | NSIS installer |
+| Ubuntu | 26.04.1 LTS | amd64 | DEB |
+| Fedora | 45 | x86_64 | RPM |
 
-The first public release is being prepared as **v0.1.0 – First Public Preview**,
-marked as a GitHub Pre-release for macOS. Windows and Linux are planned for later releases after platform-specific validation; they are not available in this macOS preview.
+These are the environments verified for official support. Community builds for other systems are welcome, but are not covered by this support commitment.
 
-See the [release decision](docs/design/MNO_Design_Decisions.md#d-019--macos-först-i-v01-serien) and [readiness inventory](docs/development/MNO_v0.1_Release_Readiness_Inventory.md) for verified scope and remaining release checks.
+Download the package matching your system from GitHub Releases. Each release provides SHA-256 checksums. Compare the downloaded file with its published checksum before opening it.
 
-## Included in v0.1
+- macOS: `shasum -a 256 <downloaded-file>`
+- Windows PowerShell: `Get-FileHash <downloaded-file> -Algorithm SHA256`
+- Ubuntu and Fedora: `sha256sum <downloaded-file>`
 
-- Rich-text journal entries with photographs and captions
-- Search and browsing by date, month and year
-- Saved places and interactive maps
-- Manual weather notes and optional weather fetching
-- Journal backup/restore and open export/import
-- Swedish and English interfaces, keyboard navigation and 100–200% interface zoom
+### Installation and operating-system warnings
 
-Journal writing and stored content work offline. Opening the map loads tiles from
-**OpenStreetMap** for the displayed area. Choosing to fetch weather contacts
-**Open-Meteo**, sending the selected coordinates and date/time, not journal text.
-These services are used for their respective map and weather functions; ordinary
-journal writing does not require them. Online maps and weather fetching require
-an internet connection and depend on service availability.
+Open the DMG on macOS, move My Nature Observations to Applications, eject the disk image, then start the app from Applications. The app is ad hoc signed and is not notarized by Apple. Gatekeeper may show a warning. Only proceed if the download came from this project's GitHub Releases page and its checksum matches. Follow Apple's app-specific Privacy & Security instructions if needed. Do not disable Gatekeeper globally. If macOS reports malware or damage, stop and report it.
 
-## macOS download and installation
+On Windows, run the NSIS installer and review the publisher/security prompts. The installer is unsigned, so SmartScreen may show a warning. Verify the checksum and source before deciding whether to continue. Do not bypass an organization’s security policy.
 
-The first public release is being prepared. Once available, download the Apple
-Silicon DMG from [GitHub Releases](https://github.com/MyNatureObservations/my-nature-observations/releases).
+On Ubuntu, install the DEB using the normal Ubuntu package installer or `apt`. On Fedora, install the RPM using the normal Fedora package installer or `dnf`. These packages use the project's existing Linux packaging approach.
 
-- **Requirements:** Apple Silicon (arm64) and macOS 13 Ventura or later. Intel Macs are not supported in v0.1.
-- **Compatibility:** manually tested on macOS 27. macOS 13–26 have not been separately runtime-tested. If you encounter compatibility problems, we recommend updating macOS.
-- **Installation:** open the DMG, drag **My Nature Observations** into **Applications**, then eject the disk image and open the app from Applications.
+## Your journal and photographs
 
-The initial public version will **not be notarized by Apple**. It uses ad hoc
-signing rather than an Apple Developer ID certificate, so macOS may block the
-first launch because it cannot verify the developer or check the app for malware.
-If you trust the download from this project's Releases page, first try opening
-MNO, then go to **System Settings → Privacy & Security → Open Anyway** for MNO
-and confirm the prompt. This approves this specific app; keep your other security
-settings unchanged. See [Apple's instructions](https://support.apple.com/en-gb/102445).
-If macOS reports malware or damage, stop and report the warning rather than
-forcing the app to open.
+Journal data is stored locally in the application's data directory. MNO does not send journal text to social networks. Some optional features use network services: map tiles come from OpenStreetMap, optional weather retrieval uses Open-Meteo, and eBird import connects to eBird. These features require an internet connection and share only the information needed for that request.
 
-### Updating
+Photographs you attach to entries remain files on your computer. MNO stores their original paths and uses a preview in the journal. MNO does not modify or delete your original photographs. MNO archives do not include external original photo files under the current archive format. Back up those photographs separately. Stored paths may reveal local folder names if you share journal data.
 
-Create a journal backup using MNO's backup feature before updating, then quit MNO.
-Download the new DMG and replace **My Nature Observations.app** in Applications.
-Your journal is stored separately from the app in
-`~/Library/Application Support/org.mynatureobservations.app`; **do not delete this
-data directory**. Replacing the app bundle preserves it.
+## Back up, restore and move journal data
 
-## Backup and restore
+Create a backup before upgrading MNO or making a major change. Keep the backup until you have opened the updated journal and confirmed your entries are present.
 
-In **Settings → Data & security → Backup**, choose **Create backup…** and save
-the `.mno-backup` file somewhere safe, preferably on a separate drive or in a
-backed-up location. Wait for MNO to confirm that the backup was created.
+A **Backup** is a safety copy intended for restoring a journal. **Open Export** creates a portable export for viewing or moving journal content. **Open Import** imports an Open Export into MNO. Restore and Open Import replace the current journal contents. They do not merge two journals. Read the in-app confirmation carefully and keep a separate backup before continuing. Some platform-specific archive formats are not supported by every Restore path. Consult the release notes and in-app compatibility message for the selected file.
 
-To restore, choose **Restore…** in the same section, select an MNO
-backup and follow the validation and confirmation steps. **Restoring replaces
-your current journal; it does not merge entries.** Create a fresh backup first.
-MNO retains a safety backup of the previous journal. Follow the app's restoration,
-Quit/reopen and verification instructions until the journal is available again.
-Do not manually remove recovery files or the journal data directory.
+When a replacement requires a restart, follow MNO's instructions and reopen the app normally to verify the journal. Do not remove recovery files manually.
 
-## Feedback & Support
+Supported earlier journals use MNO's existing database migration path. Public preview versions were not each re-tested as separate packages. Keep your backup until you have confirmed the upgraded journal.
 
-MNO is preparing its first public preview, and constructive feedback is welcome.
-Use [GitHub Issues](https://github.com/MyNatureObservations/my-nature-observations/issues)
-for bug reports and concrete improvement proposals that need tracking. Use
-[GitHub Discussions](https://github.com/MyNatureObservations/my-nature-observations/discussions)
-for questions, ideas and general conversation.
+## Removing the application
 
-## Principles
+Uninstalling the application removes the app using the platform's normal procedure. Journal data is stored separately and may remain on the device. Do not delete the MNO application data directory unless you deliberately intend to remove your journal. Keep separate backups of journal data and original photographs.
 
-- Local-first and offline-capable
-- User ownership of data
-- Open and documented export formats
-- Privacy by default
-- Accessible, thoughtful design
-- Simple, maintainable architecture
+## First stable release
 
-## Development documentation
+MNO 1.0.0 is the first stable public release. See the [English release notes](docs/releases/1.0.0-en.md) and [Swedish release notes](docs/releases/1.0.0-sv.md) for what is included and known limits.
 
-This repository starts from a reviewed source snapshot with a new Git history.
-Earlier development records are retained for technical context; their issue/PR
-numbers and commit IDs refer to a private historical archive, not this repository.
-See [documentation provenance](docs/README.md).
+---
 
-## Technology
+# My Nature Observations (svenska)
 
-Built with Tauri 2, SvelteKit, TypeScript, TipTap, Rust and SQLite.
+**En stillsam plats för naturens små ögonblick.**
 
-## License
+My Nature Observations (MNO) är en personlig naturdagbok. Skriv om platser och dagar utomhus, samla fotografier och väder med dina anteckningar och registrera fåglar du har sett. MNO ska kännas lugnt och personligt, utan sociala flöden, offentliga profiler eller popularitetssiffror.
 
-My Nature Observations is licensed under the [MIT License](LICENSE).
-Copyright (c) 2026 Stefan Antonsson.
+MNO är gratis programvara med öppen källkod under MIT-licensen. Din dagbok sparas lokalt på din dator, och du har kontroll över din information.
 
-Third-party dependencies and assets retain their respective licenses; the project
-license does not relicense them. Bundled third-party license texts, required notices
-and other applicable compliance obligations must be addressed before public v0.1.
+## Officiellt verifierade referensmiljöer
+
+Officiella paket publiceras via [GitHub Releases](https://github.com/MyNatureObservations/my-nature-observations/releases). MNO 1.0.0 stöder följande verifierade referensmiljöer:
+
+| Plattform | Referensmiljö | Arkitektur | Paket |
+|---|---|---|---|
+| macOS | 27.2.1 | Apple Silicon arm64 | DMG |
+| Windows | Windows 11 26H2, build 26300.9974 | x64 | NSIS-installationsprogram |
+| Ubuntu | 26.04.1 LTS | amd64 | DEB |
+| Fedora | 45 | x86_64 | RPM |
+
+Detta är miljöerna som omfattas av det officiella supportåtagandet. Egna byggen för andra system är välkomna, men ingår inte i supportåtagandet.
+
+Hämta paketet som passar ditt system från GitHub Releases. Varje release innehåller SHA-256-kontrollsummor. Jämför den hämtade filen med den publicerade kontrollsumman innan du öppnar den.
+
+- macOS: `shasum -a 256 <hämtad-fil>`
+- Windows PowerShell: `Get-FileHash <hämtad-fil> -Algorithm SHA256`
+- Ubuntu och Fedora: `sha256sum <hämtad-fil>`
+
+### Installation och operativsystemets säkerhetsvarningar
+
+Öppna DMG-filen i macOS, flytta My Nature Observations till Program, mata ut skivavbilden och starta sedan appen från Program. Appen är ad hoc-signerad och inte notariserad av Apple. Gatekeeper kan visa en varning. Fortsätt bara om filen kommer från projektets GitHub Releases och kontrollsumman stämmer. Följ Apples anvisningar under Integritet och säkerhet för den enskilda appen om det behövs. Stäng inte av Gatekeeper globalt. Om macOS varnar för skadlig programvara eller att appen är skadad ska du avbryta och rapportera det.
+
+I Windows startar du NSIS-installationsprogrammet och granskar säkerhetsmeddelandena. Installationsprogrammet är osignerat, så SmartScreen kan visa en varning. Kontrollera kontrollsumman och källan innan du beslutar om du vill fortsätta. Kringgå inte organisationens säkerhetspolicy.
+
+I Ubuntu installerar du DEB-paketet med Ubuntus vanliga pakethanterare eller `apt`. I Fedora använder du den vanliga pakethanteraren eller `dnf`. Paketen följer projektets befintliga Linux-paketering.
+
+## Din dagbok och dina fotografier
+
+Dagboken sparas lokalt i appens datakatalog. MNO skickar inte dagbokstext till sociala nätverk. Vissa valfria funktioner använder nätverkstjänster: kartbilder hämtas från OpenStreetMap, valfri väderhämtning använder Open-Meteo och eBird-import ansluter till eBird. Funktionerna kräver internet och delar endast den information som behövs för respektive begäran.
+
+Fotografier som du bifogar förblir filer på din dator. MNO sparar deras ursprungliga sökvägar och använder en förhandsvisning i dagboken. MNO ändrar eller raderar inte originalfotografierna. Enligt det nuvarande arkivformatet följer externa originalfiler inte med i MNO-arkiv. Säkerhetskopiera fotografierna separat. Sparade sökvägar kan avslöja lokala mappnamn om du delar dagboksdata.
+
+## Säkerhetskopiera, återställa och flytta dagboken
+
+Skapa en säkerhetskopia innan du uppgraderar MNO eller gör en större ändring. Behåll kopian tills du har öppnat den uppdaterade dagboken och kontrollerat att dina anteckningar finns kvar.
+
+En **säkerhetskopia** är till för att återställa en dagbok. **Open Export** skapar en portabel export för att läsa eller flytta dagboksinnehåll. **Open Import** importerar en Open Export i MNO. Restore och Open Import ersätter innehållet i den aktuella dagboken. De slår inte samman två dagböcker. Läs bekräftelsen i appen noga och behåll en separat säkerhetskopia innan du fortsätter. Alla plattformars Restore-väg stöder inte alla arkivformat. Se versionsinformationen och appens kompatibilitetsmeddelande för den valda filen.
+
+Om ett byte kräver omstart följer du appens instruktioner och startar sedan appen normalt för att kontrollera dagboken. Ta inte bort återställningsfiler manuellt.
+
+Tidigare dagböcker som stöds följer MNO:s befintliga databasuppgradering. Varje offentlig förhandsversion har inte testats på nytt som separat paket. Behåll säkerhetskopian tills du har kontrollerat den uppgraderade dagboken.
+
+## Avinstallera appen
+
+Avinstallation tar bort appen enligt plattformens vanliga metod. Dagboksdata sparas separat och kan finnas kvar på datorn. Radera inte MNO:s datakatalog om du inte avsiktligt vill ta bort dagboken. Behåll separata säkerhetskopior av dagboksdata och originalfotografier.
+
+## Första stabila versionen
+
+MNO 1.0.0 är den första stabila offentliga versionen. Läs [versionsinformationen på svenska](docs/releases/1.0.0-sv.md) och på [engelska](docs/releases/1.0.0-en.md) om innehåll och kända begränsningar.
