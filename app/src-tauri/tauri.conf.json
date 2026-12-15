@@ -13,7 +13,7 @@
     "windows": [
       {
         "title": "My Nature Observations",
-        "userAgent": "MyNatureObservations/0.4.0 (+https://github.com/MyNatureObservations/my-nature-observations)",
+        "userAgent": "MyNatureObservations/1.0.0 (+https://github.com/MyNatureObservations/my-nature-observations)",
         "width": 1400,
         "height": 850,
         "minWidth": 900,
