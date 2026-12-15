@@ -1,5 +1,8 @@
 # C11a Windows release candidate
 
+For the current internal milestone, see [C11 Stage 4](#c11-stage-4). Earlier
+plans and release decisions below describe their respective milestones.
+
 Use source commit `7ae3313677e6c4b45b9742365bcf7567e5ceac67` on
 `codex/cross-platform-ci`. The C11a documentation commit adds
 instructions only. This review prepared the build procedure. No candidate
@@ -2153,12 +2156,135 @@ uncertain classifications receive full verification. Manual full runs remain
 available. Application test coverage and ordinary check names are unchanged.
 No CI implementation blocker remains.
 
-**Next — C11 Stage 4, Restore and MNO Open Import.** Assess existing behavior,
-coverage, platform restrictions and practical acceptance requirements before
-changing implementation. Maintain one product across macOS, Windows and Linux
-with equivalent functionality and data safety. Share code by default and
-require a concrete reason for platform-specific code. Consolidate cross-platform
-verification according to risk and keep the design proportionate.
+## C11 Stage 4
+
+**15 December 2026 — Internal technical acceptance PASS.** The owner accepted
+Step 214C for MNO 0.4.0 at `62815a54b325f58c11c1880ff141381abc74f3f7`
+(tree `d54fc62fd8975181491c44bfd103b854845c735f`). Implementation is complete.
+Automated verification (212C-1), native package verification (213E) and
+installed acceptance on all four environments passed within the agreed scope.
+No material safety blocker remains in that scope.
+
+**Step 215 — Documentation and integration.** This record completes the
+documentation. Integrated Stage 4 closure requires successful applicable
+checks and integration of the implementation and documentation into `main`.
+The combined PR requires [full CI](testing.md#documentation-only-ci).
+This decision leaves formal C11 closure and public release authorization
+separate.
+
+### Replacement and recovery
+
+Backup Restore and MNO Open Import replace the entire journal after explicit
+confirmation. Entries and places absent from the incoming journal disappear
+from the active view. No merge occurs. The platforms share archive parsing,
+version and document checks, candidate preparation and logical verification.
+Verification covers identifiers, timestamps, document versions, saved places,
+weather, manual and imported bird records (including inactive records), links,
+preview bytes and nullable captions. Preserve original photo paths as metadata
+even when the receiving OS uses different path syntax. Replacement does not
+resolve, open or modify external originals. Language, Birds enablement and
+other local preferences remain outside the journal.
+
+Protect the journal actually admitted for editing before replacement. Open
+Import creates and verifies a separate protective Backup. Failure to establish
+required protection prevents publication. macOS and Linux share file
+activation, retained protection and recovery through persisted operation
+state. Windows uses a separate publication boundary because NTFS sharing,
+open-handle and durability requirements differ. It retains the original root
+and earlier generations, publishes a pending generation selection and
+verifies the selected candidate on startup before recording admission.
+An uncertain publication must block unsafe editing or fallback to an
+inactive journal. When restart is required the editor is unavailable.
+The user closes MNO normally and starts it manually for verification.
+
+The accepted Open Import range is Open Export formats 5–14 with corresponding
+schemas 4–13, subject to version and document validation. Ordinary Windows
+Restore accepts Backup format 5/schema 4 and format 14/schema 13. Intermediate
+Backup formats 6–13 remain unsupported by that Windows path. The installed
+exercises focused on format 14/schema 13. No exhaustive historical combination
+claim or change to schemas or archive formats follows from this record.
+
+### Internal acceptance matrix
+
+Steps 210–211 established the design and implementation. Steps 212–214
+combined frontend and native Rust checks, internal package inspection,
+installation, startup and practical portability. The four accepted package
+types were macOS DMG, Windows NSIS, Ubuntu DEB and Fedora RPM.
+Reused results depend on
+the accepted revision impact assessments. Earlier test totals belong to
+their original revisions. The table summarizes the approved 214C assessment.
+The Ubuntu and Fedora details also use the owner's confirmations from the
+previously accepted 214B3 and 214B4-1 reports, which were unavailable for
+direct local review in 214C.
+
+| Environment | Installed application evidence | Automated or representative coverage and limits |
+| --- | --- | --- |
+| macOS | Internal DMG, installation, startup and agreed practical visit accepted in 214B2. Ubuntu exercised both incoming macOS archive types. | Accepted native checks and impact-based reuse. Shared activation and recovery with Linux. No additional per-case claims from the handoff alone. |
+| Windows | NSIS installation and archive pair in 214B1. Eight P8 controls in 214B5. Four sequential replacements in 214B5-1, all with verified restart and persistent edits. | Automation covered both established root and selected generation, protection failures, interrupted publication and uncertain acknowledgement. |
+| Ubuntu | Primary Linux reference. 214B3 accepted local Backup Restore, local Open Import, Backup Restore from macOS and Open Import from macOS. | Explicit installed editing-lock observation remained limited. Automated barriers and other installed observations support the safety assessment. |
+| Fedora | Complementary RPM acceptance in 214B4-1. One Windows Backup Restore. The owner confirmed the editor was inaccessible. Birds stayed disabled through replacement and restart. | Native automation and Ubuntu represent additional import and negative cases. Manual and imported birds survived. Reactivating Birds required no reimport. Links, photo preview, caption and a new edit after restart were verified. |
+
+The Windows sequence was Fedora Backup Restore, Ubuntu Open Import, local
+Backup Restore and local Open Import. Both local archives represented the
+same frozen source. Before each replacement the owner confirmed the selected
+filename and whole-journal warning. In all four cases the restart screen
+blocked access to the editor. Each new generation matched its intended
+source after manual restart. Previous target markers disappeared from the
+active journal. New markers survived restart. The inactive root and four
+previous generations remained intact. Both import protections matched the
+immediately preceding selected journal, including its marker. No unexpected
+initialization or fallback was identified.
+
+Windows comparisons used an independent Fedora producer reference and a
+Backup-derived Ubuntu reference supported by cross-format equivalence and
+accepted producer verification. Windows observations covered language and
+Birds without individually inventorying every preference. P8 covered picker
+and confirmation cancellation, wrong type and damaged input in both flows.
+The picker blocked wrong types. MNO rejected damaged copies. Offline state
+was unchanged through restart.
+
+### Decisions and deviations
+
+- The owner retained equal safety and automation requirements for both Linux
+  distributions. Ubuntu supplied representative workflow coverage. Fedora
+  omitted additional practical Open Import and negative cases to avoid
+  repeating that work. Practical P9 was omitted based on accepted automated
+  historical migration evidence. Fault injection does not establish physical
+  power-loss durability.
+- Windows 212B2 and 212B2A were blocked by environment restrictions. The
+  native toolchain resolved a notices check. 212B2B and 212B2D recorded
+  failures in test setup and source inspection. Corrections used read-only
+  export sources, isolated the Unix test launcher and established actual
+  admission layouts and private protection directories. After local branch
+  alignment resolved the 212B2E block, 212B2E-1 passed. The final implementation
+  also enabled retained installation marker checks during Linux recovery.
+- Two wrong Backup selections were operator errors. Fedora 214B4 was
+  BLOCKED after incorrect selection and completed successfully in 214B4-1.
+  Windows 214B5 was BLOCKED for lack of two qualified natural schema-13
+  roots without selection. Fresh startup already selected a generation.
+  The owner retained automated first-selection coverage and approved the
+  successful 214B5-1 sequence instead of constructing artificial profiles.
+  Additional Fedora Open Import and Ubuntu Backup Restore on Windows were
+  intentionally omitted.
+- Evidence collection retained the original stops. Hash letter case,
+  a protective filename assumption, export placement and an empty shutdown
+  response were resolved in the verification procedure without repeating
+  replacements. Accepted compiler, test and build warnings remain deferred,
+  including incomplete attribution of some historical Windows test warnings.
+  Stage 3 Ubuntu I1 remains unresolved with its accepted nonblocking disposition.
+
+### Deferred improvements and public release
+
+- Reduce wrong-archive selection by showing the selected Backup or Open
+  Export filename prominently at confirmation. Consider recorded archive
+  creation time where available, source characteristics, entry count and
+  date range. Filesystem modification time cannot establish archive creation.
+- Correct the Swedish singular observed on Ubuntu from `1 platser` to `1 plats`.
+- Evaluate common build settings first for embedded build paths and debug
+  information, including macOS debug maps, Windows CodeView references and
+  Linux build paths. Internal acceptance establishes no public distribution
+  readiness. Public signing, macOS notarization and distribution validation
+  require separate decisions and verification.
 
 ## Historical Linux handoff from the Windows 0.1.0 Preview
 

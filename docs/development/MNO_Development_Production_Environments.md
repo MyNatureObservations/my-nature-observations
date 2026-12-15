@@ -15,7 +15,9 @@ infrastructure may differ while user-facing functionality and data-safety
 guarantees remain equivalent.
 
 Consider all three platforms from feature design onward, including
-implementation, review and verification. Windows and Linux are equal targets.
+implementation, review and verification. Plan Windows and Linux together
+as equal targets. Document the concrete platform constraint and why a
+shared solution cannot meet it before specializing a component.
 macOS may remain the primary day-to-day development environment. Consolidate
 practical cross-platform verification at suitable milestones. Apply the
 proportionality principle (*rimlighetsprincipen*) by reusing working code and
@@ -44,8 +46,11 @@ signing and distribution decisions.
 
 ### Risk-based verification
 
-Choose checks and documentation in proportion to the change and its risk.
-User-data safeguards remain required at every level.
+Apply proportionality to architecture, implementation, testing and
+documentation. Weigh the nature of the change, actual risk, platform
+behavior, existing verified evidence and consequences of failure. Avoid
+duplicate work and unnecessary complexity. User-data safeguards remain
+required at every level.
 
 | Level | Guidance |
 | --- | --- |
@@ -59,15 +64,26 @@ verification helpers need a recurring, demonstrated purpose before becoming
 permanent infrastructure. Document significant architectural and data-safety
 changes with sufficient technical evidence. Keep routine documentation brief.
 
-1. The owner and ChatGPT discuss requirements, design, scope and risks.
-2. Agree on decisions before implementation.
-3. Give Codex a bounded work order.
-4. Implement and verify within those boundaries.
-5. Review the results together.
-6. Perform relevant practical acceptance before closure.
+### Owner and Codex workflow
 
-The owner monitors GitHub CI and reports its result. Codex reports a
-triggered run and leaves waiting and polling to the owner.
+1. Discuss architecture, requirements, boundaries and risks with the owner.
+   Agree on material decisions before implementation.
+2. Give Codex a bounded implementation or verification assignment. Group
+   related activities and follow the [verification strategy](testing.md#verification-strategy).
+3. Review the completed report together. Obtain owner approval before any
+   material decision or scope change takes effect.
+4. Continue with the next coherent assignment. Complete relevant installed
+   acceptance before closure.
+
+For substantial assignments, save a complete UTF-8 Markdown report outside
+the repository in a unique directory. Include technical details, revisions,
+checksums, deviations and limitations. Preserve earlier evidence and report
+the exact absolute path to the owner. Keep private paths out of project docs.
+
+Use the established [GitHub Actions workflow](testing.md#github-actions).
+Codex initiates the applicable checks and hands over the PR, workflow and
+known status without waiting or polling. The owner monitors CI and reports
+the result.
 
 ### Operating-system support
 
